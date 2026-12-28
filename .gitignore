@@ -1,0 +1,23 @@
+# Secrets & environment
+.env
+*.env
+backend/.env
+!.env.example
+!backend/.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+_site/
+
+# Local SQLite database & logs
+backend/data/*.db
+*.log
+.DS_Store
+Thumbs.db

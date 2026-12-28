@@ -1,0 +1,632 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --soft-bg: #F0F4F8;
+  --soft-bg-alpha: rgba(240, 244, 248, 0.94);
+  --soft-elevated: #E8EEF5;
+  --soft-hover: #E6ECF3;
+  --soft-shadow: #D1D9E6;
+  --soft-light: #FFFFFF;
+  --soft-border: rgba(255, 255, 255, 0.65);
+  --soft-divider: rgba(209, 217, 230, 0.85);
+  --soft-blue: #2563EB;
+  --soft-blue-btn: #2563EB;
+  --soft-blue-hover: #1D4ED8;
+  --soft-green: #22C55E;
+  --soft-orange: #EA580C;
+  --soft-green-text: #15803D;
+  --soft-orange-text: #C2410C;
+  --soft-amber-text: #B45309;
+  --soft-danger-text: #B91C1C;
+  --soft-text: #1F2937;
+  --soft-muted: #4B5563;
+  --soft-placeholder: #6B7280;
+  --soft-tooltip-bg: #FFFFFF;
+  --soft-tooltip-border: #D1D9E6;
+  --soft-code-bg: #1F2937;
+  --soft-code-text: #F0F4F8;
+  --soft-backdrop: rgba(31, 41, 55, 0.42);
+  --soft-input-border: rgba(100, 116, 139, 0.28);
+  --soft-header-shadow: 0 4px 14px rgba(209, 217, 230, 0.72);
+  --soft-dialog-shadow: -10px -10px 28px rgba(255, 255, 255, 0.65), 14px 14px 36px rgba(148, 163, 184, 0.55);
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --soft-bg: #1B2432;
+  --soft-bg-alpha: rgba(27, 36, 50, 0.94);
+  --soft-elevated: #222E40;
+  --soft-hover: #253347;
+  --soft-shadow: #101622;
+  --soft-light: #27354A;
+  --soft-border: rgba(255, 255, 255, 0.07);
+  --soft-divider: rgba(148, 163, 184, 0.22);
+  --soft-blue: #60A5FA;
+  --soft-blue-btn: #2563EB;
+  --soft-blue-hover: #1D4ED8;
+  --soft-green: #22C55E;
+  --soft-orange: #F97316;
+  --soft-green-text: #4ADE80;
+  --soft-orange-text: #FB923C;
+  --soft-amber-text: #FBBF24;
+  --soft-danger-text: #F87171;
+  --soft-text: #F1F5F9;
+  --soft-muted: #CBD5E1;
+  --soft-placeholder: #94A3B8;
+  --soft-tooltip-bg: #222E40;
+  --soft-tooltip-border: #334155;
+  --soft-code-bg: #0F172A;
+  --soft-code-text: #E2E8F0;
+  --soft-backdrop: rgba(8, 12, 20, 0.68);
+  --soft-input-border: rgba(148, 163, 184, 0.26);
+  --soft-header-shadow: 0 4px 16px rgba(8, 12, 20, 0.55);
+  --soft-dialog-shadow: -8px -8px 24px rgba(39, 53, 74, 0.35), 14px 14px 36px rgba(8, 12, 20, 0.72);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  color: var(--soft-text);
+  background-color: var(--soft-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--soft-bg);
+  color: var(--soft-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme-aware overrides for existing hard-coded Tailwind slate/hex classes */
+:root[data-theme="dark"] .text-\[\#1F2937\],
+:root[data-theme="dark"] .text-slate-900,
+:root[data-theme="dark"] .text-slate-800 {
+  color: var(--soft-text) !important;
+}
+
+:root[data-theme="dark"] .text-slate-700,
+:root[data-theme="dark"] .text-slate-600,
+:root[data-theme="dark"] .text-slate-500 {
+  color: var(--soft-muted) !important;
+}
+
+:root[data-theme="dark"] .text-\[\#2563EB\] {
+  color: var(--soft-blue) !important;
+}
+
+:root[data-theme="dark"] .text-\[\#B91C1C\],
+:root[data-theme="dark"] .hover\:text-\[\#991B1B\]:hover {
+  color: var(--soft-danger-text) !important;
+}
+
+:root[data-theme="dark"] .border-\[\#D1D9E6\],
+:root[data-theme="dark"] .border-\[\#D1D9E6\]\/80,
+:root[data-theme="dark"] .border-\[\#D1D9E6\]\/70,
+:root[data-theme="dark"] .border-\[\#D1D9E6\]\/60,
+:root[data-theme="dark"] .divide-\[\#D1D9E6\]\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--soft-divider) !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#F0F4F8\] {
+  background-color: var(--soft-bg) !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#1F2937\] {
+  background-color: var(--soft-code-bg) !important;
+  color: var(--soft-code-text) !important;
+}
+
+/* Core Soft UI Evolution primitives */
+.surface {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--soft-bg);
+  box-shadow: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow);
+  border: 1px solid var(--soft-border);
+  transition: box-shadow 250ms ease, transform 250ms ease, background-color 220ms ease;
+}
+
+.surface-hover:hover {
+  box-shadow: -8px -8px 18px var(--soft-light), 8px 8px 18px var(--soft-shadow);
+  transform: translateY(-2px);
+}
+
+/* Pressed-in well for grouped or secondary content; nest at most one level (surface > well) */
+.well {
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--soft-bg);
+  box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.well-sm {
+  border-radius: 0.75rem;
+  background: var(--soft-bg);
+  box-shadow: inset -3px -3px 7px var(--soft-light), inset 3px 3px 7px var(--soft-shadow);
+}
+
+.muted {
+  color: var(--soft-muted);
+}
+
+/* Coloured metrics: bright accent for the ring or bar, darker/brighter shade for WCAG AA text */
+.stat--up {
+  color: var(--soft-green-text);
+}
+
+.stat--warn {
+  color: var(--soft-orange-text);
+}
+
+.stat--accent {
+  color: var(--soft-blue);
+}
+
+.meter {
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--soft-green) var(--value, 60%), transparent 0), var(--soft-bg);
+  box-shadow: inset 2px 2px 4px var(--soft-shadow), inset -2px -2px 4px var(--soft-light);
+}
+
+.meter--warn {
+  background: linear-gradient(90deg, var(--soft-orange) var(--value, 60%), transparent 0), var(--soft-bg);
+}
+
+.meter--blue {
+  background: linear-gradient(90deg, var(--soft-blue-btn) var(--value, 60%), transparent 0), var(--soft-bg);
+}
+
+/* Evolved Soft Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid var(--soft-border);
+  border-radius: 12px;
+  background: var(--soft-bg);
+  color: var(--soft-blue);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
+  transition: box-shadow 250ms ease, transform 250ms ease, color 200ms ease, background-color 200ms ease;
+}
+
+.button:hover:not(:disabled) {
+  box-shadow: -6px -6px 14px var(--soft-light), 6px 6px 14px var(--soft-shadow);
+  transform: translateY(-1px);
+  color: var(--soft-blue-hover);
+}
+
+:root[data-theme="dark"] .button:hover:not(:disabled) {
+  color: #93C5FD;
+}
+
+.button:active:not(:disabled) {
+  box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
+  transform: none;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--soft-blue);
+  outline-offset: 3px;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.button-primary {
+  background: var(--soft-blue-btn);
+  color: #FFFFFF;
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 12px rgba(37, 99, 235, 0.35);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--soft-blue-hover);
+  color: #FFFFFF;
+  box-shadow: -6px -6px 14px var(--soft-light), 6px 6px 16px rgba(37, 99, 235, 0.42);
+}
+
+.button-primary:active:not(:disabled) {
+  box-shadow: inset 2px 2px 6px rgba(15, 23, 42, 0.35), inset -2px -2px 6px rgba(255, 255, 255, 0.16);
+}
+
+.button-neutral {
+  color: var(--soft-text);
+}
+
+.button-neutral:hover:not(:disabled) {
+  color: var(--soft-blue);
+}
+
+.button-danger {
+  background: #B91C1C;
+  color: #FFFFFF;
+  border-color: rgba(185, 28, 28, 0.4);
+  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 12px rgba(185, 28, 28, 0.3);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #991B1B;
+  color: #FFFFFF;
+}
+
+.button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 10px;
+  border: 1px solid var(--soft-border);
+  background: var(--soft-bg);
+  color: var(--soft-text);
+  cursor: pointer;
+  box-shadow: -3px -3px 7px var(--soft-light), 3px 3px 7px var(--soft-shadow);
+  transition: box-shadow 220ms ease, transform 220ms ease, color 200ms ease, background-color 220ms ease;
+}
+
+.button-icon:hover {
+  color: var(--soft-blue);
+  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
+  transform: translateY(-1px);
+}
+
+.button-icon:active {
+  box-shadow: inset -2px -2px 5px var(--soft-light), inset 2px 2px 5px var(--soft-shadow);
+  transform: none;
+}
+
+.button-icon:focus-visible {
+  outline: 3px solid var(--soft-blue);
+  outline-offset: 2px;
+}
+
+/* Soft header & nav */
+.soft-header {
+  background: var(--soft-bg-alpha);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--soft-header-shadow);
+  border-bottom: 1px solid var(--soft-border);
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.soft-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 11px;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--soft-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: box-shadow 220ms ease, color 200ms ease, background-color 200ms ease;
+}
+
+.soft-nav-btn:hover {
+  color: var(--soft-text);
+  box-shadow: -3px -3px 7px var(--soft-light), 3px 3px 7px var(--soft-shadow);
+}
+
+.soft-nav-btn[aria-current="page"],
+.soft-nav-btn--active {
+  color: var(--soft-blue);
+  background: var(--soft-bg);
+  border-color: var(--soft-border);
+  box-shadow: inset -3px -3px 7px var(--soft-light), inset 3px 3px 7px var(--soft-shadow);
+}
+
+.soft-nav-btn:focus-visible {
+  outline: 3px solid var(--soft-blue);
+  outline-offset: 2px;
+}
+
+/* Soft badge / chip */
+.soft-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--soft-bg);
+  box-shadow: -2px -2px 5px var(--soft-light), 2px 2px 5px var(--soft-shadow);
+  border: 1px solid var(--soft-border);
+}
+
+.soft-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--soft-bg);
+  box-shadow: -3px -3px 8px var(--soft-light), 3px 3px 8px var(--soft-shadow);
+  border: 1px solid var(--soft-border);
+}
+
+/* Global accessible focus ring fallback */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--soft-blue);
+  outline-offset: 2px;
+}
+
+/* Visually hidden helper keeping element in accessibility tree */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Form controls: pressed-in Soft UI Evolution wells with WCAG AA contrast */
+.clinical-input {
+  font: inherit;
+  font-size: max(0.95rem, 1em);
+  min-height: 44px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--soft-input-border);
+  background-color: var(--soft-bg);
+  color: var(--soft-text);
+  padding: 0.5rem 0.85rem;
+  box-shadow: inset -3px -3px 7px var(--soft-light), inset 3px 3px 7px var(--soft-shadow);
+  transition: border-color 200ms ease, box-shadow 220ms ease, background-color 200ms ease;
+}
+
+.clinical-input::placeholder {
+  color: var(--soft-placeholder);
+}
+
+.clinical-input:hover {
+  border-color: var(--soft-blue);
+}
+
+.clinical-input:focus-visible {
+  outline: 3px solid var(--soft-blue);
+  outline-offset: 2px;
+  border-color: var(--soft-blue);
+}
+
+.field-error-msg {
+  display: none;
+  color: var(--soft-danger-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  margin-top: 0.25rem;
+  line-height: 1.35;
+}
+
+:is(.clinical-input:user-invalid, .clinical-input.user-invalid-fallback) {
+  border-color: #DC2626;
+  background-color: rgba(220, 38, 38, 0.12);
+  box-shadow: none;
+}
+
+:is(.clinical-input:user-invalid, .clinical-input.user-invalid-fallback) ~ .field-error-msg {
+  display: block;
+}
+
+/* Native <dialog> modal styled as elevated Soft UI Evolution surface */
+dialog.clinical-dialog {
+  border: 1px solid var(--soft-border);
+  border-radius: 1.15rem;
+  padding: 0;
+  background: var(--soft-bg);
+  color: var(--soft-text);
+  max-width: min(760px, calc(100vw - 2rem));
+  width: 100%;
+  max-height: calc(100dvh - 3rem);
+  overflow: auto;
+  margin: auto;
+  box-shadow: var(--soft-dialog-shadow);
+}
+
+dialog.clinical-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.clinical-dialog::backdrop {
+  background: var(--soft-backdrop);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Container-responsive table with soft surface elevation */
+.responsive-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 1rem;
+  background: var(--soft-bg);
+  box-shadow: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow);
+  border: 1px solid var(--soft-border);
+}
+
+.responsive-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+  color: var(--soft-text);
+}
+
+.responsive-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--soft-elevated);
+}
+
+.responsive-table th,
+.responsive-table td {
+  padding: 0.8rem 0.95rem;
+  border-bottom: 1px solid var(--soft-divider);
+  white-space: nowrap;
+}
+
+.responsive-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--soft-bg);
+  font-weight: 600;
+  color: var(--soft-text);
+  z-index: 1;
+}
+
+.responsive-table tbody tr:hover td,
+.responsive-table tbody tr:hover th {
+  background: var(--soft-hover);
+}
+
+.responsive-table tbody tr:last-child th,
+.responsive-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@container (width < 640px) {
+  .responsive-table,
+  .responsive-table thead,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table th,
+  .responsive-table td {
+    display: block;
+    white-space: normal;
+  }
+
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table tbody tr {
+    margin: 0.75rem;
+    border-radius: 0.85rem;
+    box-shadow: inset -3px -3px 7px var(--soft-light), inset 3px 3px 7px var(--soft-shadow);
+    overflow: hidden;
+  }
+
+  .responsive-table tbody th {
+    position: static;
+    background: var(--soft-elevated);
+    border-bottom: 1px solid var(--soft-divider);
+  }
+
+  .responsive-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .responsive-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--soft-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Soft UI Evolution range slider */
+input[type="range"].biomarker-slider {
+  accent-color: var(--soft-blue-btn);
+  width: 100%;
+  cursor: pointer;
+}
+
+/* Dark-mode inline SVG & Recharts text/grid polish */
+:root[data-theme="dark"] .recharts-cartesian-grid line {
+  stroke: rgba(148, 163, 184, 0.2);
+}
+:root[data-theme="dark"] .recharts-text,
+:root[data-theme="dark"] .recharts-legend-item-text {
+  fill: #CBD5E1 !important;
+  color: #CBD5E1 !important;
+}
+:root[data-theme="dark"] .recharts-default-tooltip {
+  background-color: #222E40 !important;
+  border-color: #334155 !important;
+  color: #F1F5F9 !important;
+}
+:root[data-theme="dark"] .recharts-tooltip-label,
+:root[data-theme="dark"] .recharts-tooltip-item {
+  color: #F1F5F9 !important;
+}
+:root[data-theme="dark"] .recharts-tooltip-cursor {
+  fill: rgba(148, 163, 184, 0.12) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .button,
+  .surface,
+  .surface-hover,
+  .button-icon,
+  .soft-nav-btn,
+  .clinical-input {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body,
+  .surface,
+  .well {
+    background: #FFFFFF !important;
+    color: #1F2937 !important;
+    box-shadow: none !important;
+  }
+}

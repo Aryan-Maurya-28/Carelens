@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CareLens AI — Intelligent Healthcare Diagnosis &amp; Disease Risk Prediction</title>
+    <meta
+      name="description"
+      content="Explainable multi-disease clinical risk prediction system covering Heart Disease, Type 2 Diabetes, and Chronic Kidney Disease with SHAP attributions, PDF report parsing, and interactive simulation."
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('carelens-theme');
+          var theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root, :root[data-theme="light"] {
+        color-scheme: light;
+        --soft-bg: #F0F4F8;
+        --soft-bg-alpha: rgba(240, 244, 248, 0.94);
+        --soft-shadow: #D1D9E6;
+        --soft-light: #FFFFFF;
+        --soft-border: rgba(255, 255, 255, 0.65);
+        --soft-divider: rgba(209, 217, 230, 0.85);
+        --soft-blue: #2563EB;
+        --soft-blue-btn: #2563EB;
+        --soft-blue-hover: #1D4ED8;
+        --soft-green: #22C55E;
+        --soft-orange: #EA580C;
+        --soft-green-text: #15803D;
+        --soft-orange-text: #C2410C;
+        --soft-danger-text: #B91C1C;
+        --soft-text: #1F2937;
+        --soft-muted: #4B5563;
+        --code-bg: #1F2937;
+        --code-text: #F0F4F8;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --soft-bg: #1B2432;
+        --soft-bg-alpha: rgba(27, 36, 50, 0.94);
+        --soft-shadow: #101622;
+        --soft-light: #27354A;
+        --soft-border: rgba(255, 255, 255, 0.07);
+        --soft-divider: rgba(148, 163, 184, 0.22);
+        --soft-blue: #60A5FA;
+        --soft-blue-btn: #2563EB;
+        --soft-blue-hover: #1D4ED8;
+        --soft-green: #22C55E;
+        --soft-orange: #F97316;
+        --soft-green-text: #4ADE80;
+        --soft-orange-text: #FB923C;
+        --soft-danger-text: #F87171;
+        --soft-text: #F1F5F9;
+        --soft-muted: #CBD5E1;
+        --code-bg: #0F172A;
+        --code-text: #E2E8F0;
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+
+      html {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--soft-bg);
+        color: var(--soft-text);
+        line-height: 1.5;
+        transition: background-color 220ms ease, color 220ms ease;
+      }
+
+      .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-variant-numeric: tabular-nums; }
+      .muted { color: var(--soft-muted); }
+      .stat-up { color: var(--soft-green-text); }
+      .stat-warn { color: var(--soft-orange-text); }
+      .stat-accent { color: var(--soft-blue); }
+      .stat-danger { color: var(--soft-danger-text); }
+
+      .container { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem; }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--soft-bg-alpha);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--soft-border);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      }
+
+      .nav-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        height: 4rem;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        text-decoration: none;
+        color: var(--soft-text);
+        font-weight: 800;
+        font-size: 0.98rem;
+      }
+
+      .brand-mark {
+        width: 2.3rem;
+        height: 2.3rem;
+        border-radius: 0.75rem;
+        background: var(--soft-blue-btn);
+        color: #FFFFFF;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: -3px -3px 8px var(--soft-light), 3px 3px 10px rgba(37, 99, 235, 0.35);
+      }
+
+      .nav-links { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+      .nav-link {
+        text-decoration: none;
+        color: var(--soft-muted);
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 0.45rem 0.8rem;
+        border-radius: 10px;
+        transition: color 200ms ease, box-shadow 220ms ease;
+      }
+
+      .nav-link:hover {
+        color: var(--soft-blue);
+        box-shadow: -3px -3px 7px var(--soft-light), 3px 3px 7px var(--soft-shadow);
+      }
+
+      .surface {
+        padding: 1.5rem;
+        border-radius: 1rem;
+        background: var(--soft-bg);
+        border: 1px solid var(--soft-border);
+        box-shadow: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow);
+      }
+
+      .well {
+        padding: 1.1rem;
+        border-radius: 0.9rem;
+        background: var(--soft-bg);
+        box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.8rem;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: var(--soft-bg);
+        border: 1px solid var(--soft-border);
+        box-shadow: -2px -2px 5px var(--soft-light), 2px 2px 5px var(--soft-shadow);
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.68rem 1.2rem;
+        border-radius: 12px;
+        border: 1px solid var(--soft-border);
+        background: var(--soft-bg);
+        color: var(--soft-blue);
+        font-weight: 600;
+        font-size: 0.875rem;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
+        transition: box-shadow 250ms ease, transform 250ms ease, background-color 200ms ease;
+      }
+
+      .button:hover {
+        box-shadow: -6px -6px 14px var(--soft-light), 6px 6px 14px var(--soft-shadow);
+        transform: translateY(-1px);
+      }
+
+      .button:active {
+        box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
+        transform: none;
+      }
+
+      .button-primary {
+        background: var(--soft-blue-btn);
+        color: #FFFFFF;
+        box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 12px rgba(37, 99, 235, 0.35);
+      }
+
+      .button-primary:hover { background: var(--soft-blue-hover); color: #FFFFFF; }
+
+      .button-icon {
+        width: 2.2rem;
+        height: 2.2rem;
+        padding: 0;
+        border-radius: 10px;
+      }
+
+      .tab-btn {
+        padding: 0.5rem 0.95rem;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--soft-muted);
+        font-weight: 600;
+        font-size: 0.82rem;
+        cursor: pointer;
+        transition: box-shadow 200ms ease, color 200ms ease;
+      }
+
+      .tab-btn[aria-selected="true"] {
+        color: var(--soft-blue);
+        background: var(--soft-bg);
+        border-color: var(--soft-border);
+        box-shadow: inset -3px -3px 7px var(--soft-light), inset 3px 3px 7px var(--soft-shadow);
+      }
+
+      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 3px solid var(--soft-blue);
+        outline-offset: 2px;
+      }
+
+      .meter {
+        height: 0.5rem;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, var(--soft-green) var(--value, 60%), transparent 0), var(--soft-bg);
+        box-shadow: inset 2px 2px 4px var(--soft-shadow), inset -2px -2px 4px var(--soft-light);
+        margin-top: 0.45rem;
+      }
+
+      main { padding: 2rem 0 3.5rem; display: grid; gap: 2rem; }
+      .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+      .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+      .grid-hero { display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 1.75rem; align-items: center; }
+      .grid-demo { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1.5rem; align-items: start; }
+
+      .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+      .field label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; }
+      .field .hint { font-size: 0.7rem; color: var(--soft-muted); margin-bottom: 0.35rem; }
+      .field input, .field select {
+        width: 100%;
+        min-height: 40px;
+        padding: 0.45rem 0.7rem;
+        border-radius: 10px;
+        border: 1px solid var(--soft-divider);
+        background: var(--soft-bg);
+        color: var(--soft-text);
+        font: inherit;
+        font-size: 0.9rem;
+        box-shadow: inset -3px -3px 6px var(--soft-light), inset 3px 3px 6px var(--soft-shadow);
+      }
+
+      .shap-row { margin-bottom: 0.65rem; }
+      .shap-meta { display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem; }
+      .shap-track {
+        height: 0.55rem;
+        border-radius: 9999px;
+        background: var(--soft-bg);
+        box-shadow: inset 2px 2px 4px var(--soft-shadow), inset -2px -2px 4px var(--soft-light);
+        overflow: hidden;
+      }
+      .shap-fill { height: 100%; border-radius: 9999px; transition: width 240ms ease; }
+
+      pre {
+        margin: 0;
+        padding: 1rem;
+        border-radius: 0.85rem;
+        background: var(--code-bg);
+        color: var(--code-text);
+        font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+        font-size: 0.8rem;
+        line-height: 1.55;
+        overflow-x: auto;
+      }
+
+      h1 { margin: 0.6rem 0; font-size: clamp(1.65rem, 3vw, 2.35rem); line-height: 1.18; letter-spacing: -0.02em; }
+      h2 { margin: 0 0 0.35rem; font-size: 1.25rem; }
+      h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+      p { margin: 0; }
+
+      footer {
+        border-top: 1px solid var(--soft-divider);
+        padding: 1.4rem 0;
+        text-align: center;
+        font-size: 0.76rem;
+        color: var(--soft-muted);
+      }
+
+      @media (max-width: 900px) {
+        .grid-hero, .grid-demo, .grid-3 { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 640px) {
+        .grid-2, .field-grid { grid-template-columns: 1fr; }
+        .nav-links .hide-sm { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container nav-bar">
+        <a href="#top" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+            </svg>
+          </span>
+          <span>CareLens AI</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Page sections">
+          <a class="nav-link hide-sm" href="#panels">Panels</a>
+          <a class="nav-link" href="#demo">Live Demo</a>
+          <a class="nav-link hide-sm" href="#features">Features</a>
+          <a class="nav-link" href="#setup">Run Locally</a>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="button button-icon"
+            aria-label="Switch color theme"
+            title="Toggle light/dark mode"
+          >
+            <svg id="theme-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top" class="container">
+      <!-- Hero -->
+      <section class="surface grid-hero">
+        <div>
+          <span class="pill stat-accent">Full-Stack Clinical Decision-Support Prototype</span>
+          <h1>Intelligent Healthcare Diagnosis &amp; Disease Risk Prediction</h1>
+          <p class="muted" style="font-size: 0.96rem; margin-bottom: 1.25rem;">
+            Explainable multi-disease risk prediction across <strong>Heart Disease</strong>,
+            <strong>Type 2 Diabetes</strong>, and <strong>Chronic Kidney Disease</strong> with
+            exact SHAP attributions, categorized medical PDF extraction, optional OpenRouter AI
+            reasoning, and interactive what-if biomarker simulation.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+            <a href="#demo" class="button button-primary">Try Interactive Demo</a>
+            <a href="#setup" class="button">Run Full-Stack App</a>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="well">
+            <div class="muted" style="font-size:0.75rem; font-weight:600;">Mean Champion AUC</div>
+            <div class="mono stat-up" style="font-size:1.65rem; font-weight:800; margin-top:0.2rem;">0.918</div>
+            <div class="meter" style="--value:92%" aria-hidden="true"></div>
+            <div class="muted" style="font-size:0.7rem; margin-top:0.35rem;">5-fold stratified CV</div>
+          </div>
+          <div class="well">
+            <div class="muted" style="font-size:0.75rem; font-weight:600;">Benchmark Cohorts</div>
+            <div class="mono" style="font-size:1.65rem; font-weight:800; margin-top:0.2rem;">7,500</div>
+            <div class="meter" style="--value:86%; background: linear-gradient(90deg, var(--soft-blue-btn) 86%, transparent 0), var(--soft-bg);" aria-hidden="true"></div>
+            <div class="muted" style="font-size:0.7rem; margin-top:0.35rem;">3 panels × 2,500 rows</div>
+          </div>
+          <div class="well">
+            <div class="muted" style="font-size:0.75rem; font-weight:600;">PDF Categories</div>
+            <div class="mono stat-accent" style="font-size:1.65rem; font-weight:800; margin-top:0.2rem;">7</div>
+            <div class="muted" style="font-size:0.7rem;">Blood, X-Ray, ECG, Renal…</div>
+          </div>
+          <div class="well">
+            <div class="muted" style="font-size:0.75rem; font-weight:600;">Pytest Checks</div>
+            <div class="mono stat-up" style="font-size:1.65rem; font-weight:800; margin-top:0.2rem;">14 / 14</div>
+            <div class="muted" style="font-size:0.7rem;">API, SHAP &amp; PDF parsing</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Disease Benchmarks -->
+      <section id="panels">
+        <h2>Validated Disease Risk Panels</h2>
+        <p class="muted" style="font-size:0.88rem; margin-bottom:1rem;">
+          Trained and compared across Logistic Regression, Random Forest, and XGBoost on held-out 20% test splits.
+        </p>
+        <div class="grid-3">
+          <article class="surface">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+              <h3 style="margin:0;">Heart Disease</h3>
+              <span class="pill stat-warn">13 Features</span>
+            </div>
+            <p class="muted" style="font-size:0.82rem; margin-bottom:0.9rem;">
+              Coronary artery disease &amp; ischemic risk (Cleveland-schema cohort, 33.0% positive).
+            </p>
+            <div class="well" style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; font-size:0.78rem;">
+              <div><div class="muted">Test AUC</div><div class="mono stat-up" style="font-weight:800;">0.873</div></div>
+              <div><div class="muted">F1</div><div class="mono" style="font-weight:800;">0.705</div></div>
+              <div><div class="muted">Brier</div><div class="mono" style="font-weight:800;">0.131</div></div>
+            </div>
+          </article>
+
+          <article class="surface">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+              <h3 style="margin:0;">Type 2 Diabetes</h3>
+              <span class="pill stat-accent">10 Features</span>
+            </div>
+            <p class="muted" style="font-size:0.82rem; margin-bottom:0.9rem;">
+              Glycemic dysregulation &amp; insulin resistance risk (28.1% positive rate).
+            </p>
+            <div class="well" style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; font-size:0.78rem;">
+              <div><div class="muted">Test AUC</div><div class="mono stat-up" style="font-weight:800;">0.947</div></div>
+              <div><div class="muted">F1</div><div class="mono" style="font-weight:800;">0.806</div></div>
+              <div><div class="muted">Brier</div><div class="mono" style="font-weight:800;">0.084</div></div>
+            </div>
+          </article>
+
+          <article class="surface">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+              <h3 style="margin:0;">Chronic Kidney Disease</h3>
+              <span class="pill stat-up">12 Features</span>
+            </div>
+            <p class="muted" style="font-size:0.82rem; margin-bottom:0.9rem;">
+              Reduced renal filtration &amp; proteinuria screening panel (29.8% positive).
+            </p>
+            <div class="well" style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; font-size:0.78rem;">
+              <div><div class="muted">Test AUC</div><div class="mono stat-up" style="font-weight:800;">0.933</div></div>
+              <div><div class="muted">F1</div><div class="mono" style="font-weight:800;">0.790</div></div>
+              <div><div class="muted">Brier</div><div class="mono" style="font-weight:800;">0.083</div></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Live Browser Demo using EXACT trained Logistic Regression coefficients -->
+      <section id="demo" class="surface">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.8rem; margin-bottom:1.1rem;">
+          <div>
+            <h2>Interactive Risk Calculator (GitHub Pages Live Preview)</h2>
+            <p class="muted" style="font-size:0.84rem;">
+              Runs the exact exported Logistic Regression weights in your browser — no backend needed.
+            </p>
+          </div>
+          <div class="well" style="padding:0.35rem; display:inline-flex; gap:0.25rem;" role="tablist" aria-label="Choose disease panel">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" data-disease="heart_disease">Heart Disease</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-disease="diabetes">Diabetes</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-disease="ckd">CKD</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:0.6rem; margin-bottom:1.15rem;">
+          <button type="button" class="button stat-up" id="preset-low" style="padding:0.42rem 0.9rem; font-size:0.78rem;">Low Risk Preset</button>
+          <button type="button" class="button stat-warn" id="preset-mod" style="padding:0.42rem 0.9rem; font-size:0.78rem;">Borderline Preset</button>
+          <button type="button" class="button stat-danger" id="preset-high" style="padding:0.42rem 0.9rem; font-size:0.78rem;">High Risk Preset</button>
+        </div>
+
+        <div class="grid-demo">
+          <div class="well">
+            <div id="demo-fields" class="field-grid"></div>
+          </div>
+
+          <div class="well" style="text-align:center;">
+            <svg width="240" height="145" viewBox="0 0 240 145" role="img" aria-label="Predicted risk gauge">
+              <path d="M 30 120 A 90 90 0 0 1 210 120" fill="none" stroke="var(--soft-shadow)" stroke-width="16" stroke-linecap="round"/>
+              <path id="gauge-arc" d="M 30 120 A 90 90 0 0 1 210 120" fill="none" stroke="#22C55E" stroke-width="16" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="282.74" style="transition: stroke-dashoffset 280ms ease, stroke 240ms ease;"/>
+              <text id="gauge-pct" x="120" y="96" text-anchor="middle" class="mono" fill="var(--soft-text)" font-size="34" font-weight="800">0.0%</text>
+              <text x="120" y="116" text-anchor="middle" fill="var(--soft-muted)" font-size="12" font-weight="600">Estimated Risk</text>
+            </svg>
+            <div style="margin-bottom:1rem;">
+              <span id="gauge-tier" class="pill stat-up">Low Risk</span>
+            </div>
+
+            <div style="text-align:left; border-top:1px solid var(--soft-divider); padding-top:0.85rem;">
+              <div style="font-size:0.78rem; font-weight:700; margin-bottom:0.55rem;">Top Contributing Factors (Exact Log-Odds)</div>
+              <div id="shap-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section id="features">
+        <h2>Full-Stack Capabilities</h2>
+        <div class="grid-3">
+          <div class="surface">
+            <h3>Categorized PDF Report Parsing</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              Upload Blood Test, Chest X-Ray, Cardiac/ECG, Urinalysis/Renal, HbA1c, or General Checkup PDFs with negation-aware finding detection and built-in sample PDF downloads.
+            </p>
+          </div>
+          <div class="surface">
+            <h3>OpenRouter AI Reasoning Integration</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              Optional hybrid extraction via <span class="mono">prime-intellect/intellect-4:free</span> with preserved <span class="mono">reasoning_details</span>, follow-up Q&amp;A, and graceful local regex fallback.
+            </p>
+          </div>
+          <div class="surface">
+            <h3>Explainable ML &amp; SQLite History</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              Includes SHAP attribution charts, interactive what-if biomarker sliders, unified triad screening, model comparison dashboard, printable reports, and CSV history export.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Setup -->
+      <section id="setup" class="surface">
+        <h2>Run the Full-Stack Application Locally</h2>
+        <p class="muted" style="font-size:0.86rem; margin-bottom:1rem;">
+          Clone this repository to launch the FastAPI backend (PDF parsing, AI reasoning, XGBoost/SHAP, SQLite) and the React + Vite frontend dashboard.
+        </p>
+        <div class="grid-2">
+          <div>
+            <h3 style="font-size:0.88rem; margin-bottom:0.4rem;">1. FastAPI Backend (Port 8000)</h3>
+            <pre>cd backend
+python -m venv .venv
+.\.venv\Scripts\activate      # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env        # optional: add OPENROUTER_API_KEY
+uvicorn app.main:app --reload --port 8000</pre>
+          </div>
+          <div>
+            <h3 style="font-size:0.88rem; margin-bottom:0.4rem;">2. React + Vite Frontend (Port 5173)</h3>
+            <pre>cd frontend
+npm install
+npm run dev
+
+# Verify backend tests:
+cd ../backend && python -m pytest -v</pre>
+          </div>
+        </div>
+      </section>
+
+      <aside class="well" style="font-size:0.8rem;">
+        <strong class="stat-warn">Medical Disclaimer:</strong>
+        CareLens AI is trained on synthetic benchmark datasets for educational, research, and software prototyping purposes only. Predictions are not medical diagnoses and must not replace evaluation by a licensed clinician.
+      </aside>
+    </main>
+
+    <footer>
+      CareLens AI · Open Source (MIT License) · Soft UI Evolution with Dark &amp; Light Mode
+    </footer>
+
+    <script>
+      // Theme toggle (persists in localStorage)
+      const themeBtn = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      function updateThemeIcon() {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        themeBtn.setAttribute('aria-pressed', String(isDark));
+        themeIcon.innerHTML = isDark
+          ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+      }
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('carelens-theme', next); } catch (e) {}
+        updateThemeIcon();
+      });
+      updateThemeIcon();
+
+      // Exact exported Logistic Regression parameters from backend/artifacts/*.joblib
+      const MODELS = {
+        heart_disease: {
+          features: ["age","sex","chest_pain_type","resting_bp","cholesterol","fasting_bs","resting_ecg","max_hr","exercise_angina","oldpeak","st_slope","major_vessels","thalassemia"],
+          labels: { age:"Age", sex:"Sex (1=M)", chest_pain_type:"Chest Pain", resting_bp:"Resting BP", cholesterol:"Cholesterol", fasting_bs:"Fasting BS>120", resting_ecg:"Resting ECG", max_hr:"Max HR", exercise_angina:"Ex. Angina", oldpeak:"Oldpeak (ST)", st_slope:"ST Slope", major_vessels:"Major Vessels", thalassemia:"Thalassemia" },
+          means: [53.578,0.6325,1.53,129.9535,219.115,0.111,0.6625,155.629,0.2285,1.185,0.828,0.7515,0.7545],
+          scales: [11.0295,0.4821,1.1127,15.664,42.8465,0.3141,0.7659,21.0362,0.4199,0.8877,0.7579,0.8965,0.8656],
+          coefs: [0.483,0.367,-0.1336,0.2142,0.4799,0.3125,0.1014,-0.4971,0.4458,0.6132,0.4105,0.5217,0.3635],
+          intercept: -1.1051,
+          presets: {
+            low: { age:39, sex:0, chest_pain_type:2, resting_bp:112, cholesterol:176, fasting_bs:0, resting_ecg:0, max_hr:172, exercise_angina:0, oldpeak:0.1, st_slope:0, major_vessels:0, thalassemia:0 },
+            mod: { age:54, sex:1, chest_pain_type:1, resting_bp:138, cholesterol:244, fasting_bs:0, resting_ecg:1, max_hr:144, exercise_angina:0, oldpeak:1.3, st_slope:1, major_vessels:0, thalassemia:0 },
+            high: { age:66, sex:1, chest_pain_type:0, resting_bp:162, cholesterol:288, fasting_bs:1, resting_ecg:2, max_hr:116, exercise_angina:1, oldpeak:2.9, st_slope:2, major_vessels:2, thalassemia:2 }
+          },
+          shown: [
+            { name:"age", label:"Age (yrs)", min:20, max:95, step:1 },
+            { name:"resting_bp", label:"Resting BP (mmHg)", min:80, max:230, step:1 },
+            { name:"cholesterol", label:"Cholesterol (mg/dL)", min:100, max:480, step:1 },
+            { name:"max_hr", label:"Max HR (bpm)", min:65, max:215, step:1 },
+            { name:"oldpeak", label:"ST Oldpeak (mm)", min:0, max:6.2, step:0.1 },
+            { name:"major_vessels", label:"Major Vessels (0–3)", min:0, max:3, step:1 },
+            { name:"exercise_angina", label:"Exercise Angina", options:[[0,"No"],[1,"Yes"]] },
+            { name:"st_slope", label:"ST Slope", options:[[0,"Upsloping"],[1,"Flat"],[2,"Downsloping"]] }
+          ]
+        },
+        diabetes: {
+          features: ["age","sex","pregnancies","family_history","bmi","blood_pressure","physical_activity","glucose","hba1c","insulin"],
+          labels: { age:"Age", sex:"Sex", pregnancies:"Pregnancies", family_history:"Family History", bmi:"BMI", blood_pressure:"Blood Pressure", physical_activity:"Activity (hrs/wk)", glucose:"Fasting Glucose", hba1c:"HbA1c", insulin:"Insulin" },
+          means: [45.8015,0.4775,1.2445,0.3555,27.0344,128.7135,2.9489,103.468,5.7241,67.0265],
+          scales: [12.928,0.4995,1.6406,0.4787,5.0989,13.695,2.0577,26.7057,0.8022,39.3261],
+          coefs: [0.3324,-0.0529,0.2541,0.3485,0.4905,0.2637,-0.5637,1.1852,1.0341,0.3194],
+          intercept: -2.0927,
+          presets: {
+            low: { age:31, sex:0, pregnancies:0, family_history:0, bmi:21.8, blood_pressure:110, physical_activity:5.5, glucose:84, hba1c:5.0, insulin:46 },
+            mod: { age:49, sex:1, pregnancies:0, family_history:1, bmi:29.5, blood_pressure:132, physical_activity:1.5, glucose:118, hba1c:6.0, insulin:135 },
+            high: { age:61, sex:0, pregnancies:4, family_history:1, bmi:35.8, blood_pressure:148, physical_activity:0.5, glucose:176, hba1c:7.8, insulin:238 }
+          },
+          shown: [
+            { name:"age", label:"Age (yrs)", min:18, max:95, step:1 },
+            { name:"bmi", label:"BMI (kg/m²)", min:15, max:55, step:0.1 },
+            { name:"glucose", label:"Fasting Glucose (mg/dL)", min:55, max:320, step:1 },
+            { name:"hba1c", label:"HbA1c (%)", min:4, max:13.5, step:0.1 },
+            { name:"insulin", label:"Insulin (µU/mL)", min:2, max:450, step:1 },
+            { name:"blood_pressure", label:"Blood Pressure (mmHg)", min:80, max:220, step:1 },
+            { name:"physical_activity", label:"Activity (hrs/wk)", min:0, max:20, step:0.5 },
+            { name:"family_history", label:"Family History", options:[[0,"No"],[1,"Yes"]] }
+          ]
+        },
+        ckd: {
+          features: ["age","blood_pressure","hypertension","specific_gravity","albumin","sugar","blood_glucose_random","blood_urea","serum_creatinine","sodium","potassium","hemoglobin"],
+          labels: { age:"Age", blood_pressure:"Blood Pressure", hypertension:"Hypertension", specific_gravity:"Specific Gravity", albumin:"Urine Albumin", sugar:"Urine Sugar", blood_glucose_random:"Random Glucose", blood_urea:"Blood Urea", serum_creatinine:"Serum Creatinine", sodium:"Sodium", potassium:"Potassium", hemoglobin:"Hemoglobin" },
+          means: [52.026,133.089,0.2545,1.018,0.7295,0.1125,123.695,38.7945,1.4382,139.3475,4.3643,13.5635],
+          scales: [13.5262,15.3567,0.4356,0.0054,1.1408,0.3433,37.2878,13.6043,0.4814,3.8631,0.4769,1.4821],
+          coefs: [0.4039,0.3194,0.2265,-0.8475,0.8603,0.0813,0.492,0.2925,0.6263,-0.4029,0.1249,-0.7791],
+          intercept: -1.5611,
+          presets: {
+            low: { age:34, blood_pressure:114, hypertension:0, specific_gravity:1.020, albumin:0, sugar:0, blood_glucose_random:96, blood_urea:24, serum_creatinine:0.8, sodium:141, potassium:4.1, hemoglobin:14.8 },
+            mod: { age:56, blood_pressure:138, hypertension:1, specific_gravity:1.015, albumin:1, sugar:0, blood_glucose_random:142, blood_urea:48, serum_creatinine:1.4, sodium:137, potassium:4.6, hemoglobin:12.6 },
+            high: { age:67, blood_pressure:158, hypertension:1, specific_gravity:1.010, albumin:3, sugar:2, blood_glucose_random:218, blood_urea:88, serum_creatinine:3.2, sodium:131, potassium:5.4, hemoglobin:9.8 }
+          },
+          shown: [
+            { name:"age", label:"Age (yrs)", min:18, max:95, step:1 },
+            { name:"blood_pressure", label:"Blood Pressure (mmHg)", min:80, max:230, step:1 },
+            { name:"serum_creatinine", label:"Serum Creatinine (mg/dL)", min:0.4, max:10.5, step:0.1 },
+            { name:"blood_urea", label:"Blood Urea (mg/dL)", min:10, max:220, step:1 },
+            { name:"hemoglobin", label:"Hemoglobin (g/dL)", min:5.5, max:18, step:0.1 },
+            { name:"blood_glucose_random", label:"Random Glucose (mg/dL)", min:60, max:420, step:1 },
+            { name:"albumin", label:"Urine Albumin Grade", options:[[0,"0 (Neg)"],[1,"1 (Trace)"],[2,"2 (Mod)"],[3,"3 (High)"],[4,"4 (Severe)"],[5,"5"]] },
+            { name:"specific_gravity", label:"Specific Gravity", options:[[1.005,"1.005"],[1.010,"1.010"],[1.015,"1.015"],[1.020,"1.020"],[1.025,"1.025"]] }
+          ]
+        }
+      };
+
+      let activeDisease = 'heart_disease';
+      let currentValues = { ...MODELS.heart_disease.presets.mod };
+
+      function computeAndRender() {
+        const m = MODELS[activeDisease];
+        let logit = m.intercept;
+        const contribs = [];
+        m.features.forEach((name, i) => {
+          const val = Number(currentValues[name] ?? m.means[i]);
+          const z = (val - m.means[i]) / m.scales[i];
+          const c = z * m.coefs[i];
+          logit += c;
+          contribs.push({ label: m.labels[name] || name, val: c });
+        });
+        const prob = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, logit))));
+        const pct = prob * 100;
+
+        let tier = 'Low', color = '#22C55E', cls = 'stat-up';
+        if (prob >= 0.8) { tier = 'Critical'; color = '#DC2626'; cls = 'stat-danger'; }
+        else if (prob >= 0.55) { tier = 'High'; color = '#EA580C'; cls = 'stat-warn'; }
+        else if (prob >= 0.25) { tier = 'Moderate'; color = '#EA580C'; cls = 'stat-warn'; }
+
+        const arc = document.getElementById('gauge-arc');
+        arc.style.stroke = color;
+        arc.setAttribute('stroke-dashoffset', String(282.74 * (1 - prob)));
+        document.getElementById('gauge-pct').textContent = pct.toFixed(1) + '%';
+        const tierEl = document.getElementById('gauge-tier');
+        tierEl.textContent = tier + ' Risk';
+        tierEl.className = 'pill ' + cls;
+
+        contribs.sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
+        const top = contribs.slice(0, 5);
+        const maxAbs = Math.max(...top.map((t) => Math.abs(t.val)), 0.2);
+        document.getElementById('shap-list').innerHTML = top.map((t) => {
+          const w = Math.min(100, (Math.abs(t.val) / maxAbs) * 100).toFixed(1);
+          const sign = t.val >= 0 ? '+' : '';
+          const barCol = t.val >= 0 ? '#EA580C' : '#22C55E';
+          const txtCls = t.val >= 0 ? 'stat-warn' : 'stat-up';
+          return `<div class="shap-row">
+            <div class="shap-meta"><span>${t.label}</span><span class="mono ${txtCls}" style="font-weight:700;">${sign}${t.val.toFixed(2)}</span></div>
+            <div class="shap-track"><div class="shap-fill" style="width:${w}%; background:${barCol};"></div></div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderFields() {
+        const m = MODELS[activeDisease];
+        const wrap = document.getElementById('demo-fields');
+        wrap.innerHTML = m.shown.map((f) => {
+          const val = currentValues[f.name];
+          if (f.options) {
+            const opts = f.options.map(([ov, ol]) => `<option value="${ov}" ${Number(val) === Number(ov) ? 'selected' : ''}>${ol}</option>`).join('');
+            return `<div class="field"><label for="f-${f.name}">${f.label}</label><select id="f-${f.name}" data-name="${f.name}">${opts}</select></div>`;
+          }
+          return `<div class="field"><label for="f-${f.name}">${f.label}</label><input id="f-${f.name}" data-name="${f.name}" type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${val}"/></div>`;
+        }).join('');
+        wrap.querySelectorAll('input, select').forEach((el) => {
+          el.addEventListener('input', (e) => {
+            const num = Number(e.target.value);
+            if (!Number.isNaN(num)) {
+              currentValues[e.target.dataset.name] = num;
+              computeAndRender();
+            }
+          });
+        });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.setAttribute('aria-selected', 'false'));
+          btn.setAttribute('aria-selected', 'true');
+          activeDisease = btn.dataset.disease;
+          currentValues = { ...MODELS[activeDisease].presets.mod };
+          renderFields();
+          computeAndRender();
+        });
+      });
+
+      document.getElementById('preset-low').addEventListener('click', () => {
+        currentValues = { ...MODELS[activeDisease].presets.low };
+        renderFields(); computeAndRender();
+      });
+      document.getElementById('preset-mod').addEventListener('click', () => {
+        currentValues = { ...MODELS[activeDisease].presets.mod };
+        renderFields(); computeAndRender();
+      });
+      document.getElementById('preset-high').addEventListener('click', () => {
+        currentValues = { ...MODELS[activeDisease].presets.high };
+        renderFields(); computeAndRender();
+      });
+
+      renderFields();
+      computeAndRender();
+    </script>
+  </body>
+</html>

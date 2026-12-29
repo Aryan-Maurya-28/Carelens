@@ -27,6 +27,7 @@ interface OverviewPageProps {
   diseases: DiseaseInfo[];
   history: AssessmentListResponse | null;
   disclaimer: string;
+  storageLabel?: string;
   onStartAssessment: (diseaseId: DiseaseId) => void;
   onNavigate: (view: 'overview' | 'assess' | 'pdf' | 'screen' | 'models' | 'history') => void;
 }
@@ -41,6 +42,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   diseases,
   history,
   disclaimer,
+  storageLabel = 'Saved in browser',
   onStartAssessment,
   onNavigate,
 }) => {
@@ -142,7 +144,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <div className="text-2xl font-bold font-mono-num text-[#1F2937] mt-1">
                 {history?.total ?? 0}
               </div>
-              <div className="text-[11px] muted mt-1">Stored in SQLite</div>
+              <div className="text-[11px] muted mt-1">{storageLabel}</div>
             </div>
           </div>
         </div>

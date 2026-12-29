@@ -9,9 +9,14 @@ import { ShapChart } from './ShapChart';
 interface HistoryPageProps {
   history: AssessmentListResponse | null;
   onRefresh: () => void;
+  storageLabel?: string;
 }
 
-export const HistoryPage: React.FC<HistoryPageProps> = ({ history, onRefresh }) => {
+export const HistoryPage: React.FC<HistoryPageProps> = ({
+  history,
+  onRefresh,
+  storageLabel = 'browser localStorage',
+}) => {
   const [search, setSearch] = useState('');
   const [diseaseFilter, setDiseaseFilter] = useState('all');
   const [tierFilter, setTierFilter] = useState('all');
@@ -56,18 +61,18 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ history, onRefresh }) 
             Patient Assessment History
           </h1>
           <p className="text-xs muted mt-0.5">
-            {history?.total ?? 0} total records persisted in local SQLite database
+            {history?.total ?? 0} total records persisted in {storageLabel}
           </p>
         </div>
 
-        <a
-          href="/api/assessments/export/csv"
-          download="carelens_assessments.csv"
+        <button
+          type="button"
+          onClick={() => void api.exportAssessmentsCsv()}
           className="button text-xs py-2 px-3.5"
         >
           <Download className="w-3.5 h-3.5" />
           Export CSV
-        </a>
+        </button>
       </div>
 
       {/* Semantic search & filter bar */}

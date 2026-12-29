@@ -6,7 +6,7 @@ An explainable, full-stack clinical decision-support prototype covering **Heart 
 
 ## Highlights
 
-- **Standalone `index.html` Preview (GitHub Pages Ready):** Open [index.html](index.html) directly in any browser to use the interactive Soft UI Evolution calculator powered by the exact exported Logistic Regression weights — zero backend required.
+- **Standalone Full-App `index.html` (Zero Backend Required):** Open [index.html](index.html) directly in any browser (or via GitHub Pages) to run the **entire** 6-page CareLens AI application — Risk Assessment Lab (all 13/10/12 features + SHAP + What-If simulator), PDF Report Upload & Parsing (all 7 categories + built-in sample PDF generator + negation-aware findings + paste-text mode), Triad Screening, Model Insights (ROC/calibration curves, confusion matrices, global importance), and Patient History (`localStorage` + CSV export). Includes an optional runtime settings modal to connect to a live FastAPI backend or add a browser-side OpenRouter API key.
 - **Multi-Disease Risk Prediction:** Dedicated calculators for Cardiovascular (13 features), Type 2 Diabetes (10 features), and Chronic Kidney Disease (12 features).
 - **Automated Model Benchmarking:** Compares **Logistic Regression**, **Random Forest**, and **XGBoost** via 5-fold Stratified CV (ROC-AUC, PR-AUC, F1, Accuracy, Precision, Recall, Brier Score) and deploys the champion bundle per disease.
 - **Categorized Medical PDF Upload & Diagnosis:** Supports **Auto-Detect**, **Blood Test / CBC & BMP**, **Chest X-Ray / Radiology**, **Cardiac / ECG Stress Test**, **Urinalysis & Renal Panel**, **Diabetes / HbA1c**, and **Comprehensive Checkup / Discharge** PDFs — with negation-aware radiology finding detection and downloadable sample PDFs.
@@ -27,7 +27,7 @@ An explainable, full-stack clinical decision-support prototype covering **Heart 
 
 ```text
 .
-├── index.html                      # Standalone GitHub Pages showcase & live offline calculator
+├── index.html                      # Self-contained full CareLens AI app (runs offline & on GitHub Pages)
 ├── LICENSE                         # MIT License
 ├── .gitignore                      # Excludes .env secrets, .venv, node_modules, dist, SQLite DB
 ├── .github/workflows/
@@ -101,6 +101,15 @@ Open `http://localhost:5173`. Vite proxies `/api` to `http://127.0.0.1:8000`.
 cd backend
 python -m pytest -v
 ```
+
+### 4. Rebuild Standalone Single-File `index.html`
+
+```bash
+cd frontend
+npm run build:standalone
+```
+
+Bundles the entire React + Tailwind + Recharts application and exported model/metrics artifacts into the single root [index.html](index.html) file.
 
 ## Publishing to GitHub
 

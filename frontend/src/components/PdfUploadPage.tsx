@@ -34,6 +34,7 @@ import { ShapChart } from './ShapChart';
 interface PdfUploadPageProps {
   onSaved: () => void;
   onOpenInLab: (diseaseId: DiseaseId, features: Record<string, number>, label: string) => void;
+  onOpenSettings?: () => void;
 }
 
 const CAT_ICON: Record<string, React.ReactNode> = {
@@ -46,7 +47,11 @@ const CAT_ICON: Record<string, React.ReactNode> = {
   general_checkup: <ClipboardCheck className="w-4 h-4" />,
 };
 
-export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInLab }) => {
+export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
+  onSaved,
+  onOpenInLab,
+  onOpenSettings,
+}) => {
   const [categories, setCategories] = useState<PdfCategoryInfo[]>([]);
   const [sampleCats, setSampleCats] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('auto');
@@ -69,6 +74,8 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
     { q: string; a: string; reasoning: string }[]
   >([]);
   const [followupError, setFollowupError] = useState<string | null>(null);
+  const [pasteMode, setPasteMode] = useState(false);
+  const [pastedText, setPastedText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -147,6 +154,34 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pasteMode) {
+      if (!pastedText.trim()) {
+        setError('Please paste medical report text first.');
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await api.analyzePastedText(
+          pastedText,
+          selectedCategory,
+          patientLabel.trim() || 'Pasted Report',
+          saveToHistory,
+          useAi
+        );
+        setAnalysis(res);
+        setConversationState(res.conversation_state ?? null);
+        setFollowupHistory([]);
+        setFollowupError(null);
+        setExpandedShap(res.predictions[0]?.disease_id ?? null);
+        if (saveToHistory) onSaved();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to analyze report text.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     if (!file) {
       setError('Please upload a PDF report first or click a sample report below.');
       return;
@@ -248,6 +283,38 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
 
         {/* Drop zone + Patient options */}
         <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPasteMode(false)}
+                className={`button text-xs py-1.5 px-3 ${!pasteMode ? 'button-primary' : 'button-neutral'}`}
+              >
+                Upload PDF File
+              </button>
+              <button
+                type="button"
+                onClick={() => setPasteMode(true)}
+                className={`button text-xs py-1.5 px-3 ${pasteMode ? 'button-primary' : 'button-neutral'}`}
+              >
+                Paste Report Text
+              </button>
+            </div>
+
+          {pasteMode ? (
+            <div className="well p-4 space-y-2">
+              <label htmlFor="pdf-paste-input" className="block text-xs font-semibold text-[#1F2937]">
+                Paste raw lab, radiology, ECG, or discharge report text
+              </label>
+              <textarea
+                id="pdf-paste-input"
+                rows={6}
+                placeholder="e.g., Age: 58 years, Sex: Male, BP: 146/92 mmHg, Fasting Glucose: 144 mg/dL, HbA1c: 6.9%, Total Cholesterol: 258 mg/dL, Serum Creatinine: 1.7 mg/dL, Hemoglobin: 11.2 g/dL, No pneumothorax."
+                value={pastedText}
+                onChange={(e) => setPastedText(e.target.value)}
+                className="clinical-input font-mono-num text-xs"
+              />
+            </div>
+          ) : (
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -311,6 +378,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
               </div>
             )}
           </div>
+          )}
 
           <div className="flex flex-col md:flex-row md:items-end gap-3 justify-between">
             <div className="flex-1 max-w-md">
@@ -331,7 +399,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              {aiStatus?.enabled && (
+              {aiStatus?.enabled ? (
                 <label className="soft-pill py-1.5 px-3 text-xs font-semibold stat--accent cursor-pointer">
                   <input
                     type="checkbox"
@@ -342,6 +410,17 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
                   <Brain className="w-3.5 h-3.5" />
                   <span>AI Reasoning Extraction</span>
                 </label>
+              ) : (
+                onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="soft-pill py-1.5 px-3 text-xs font-semibold muted hover:text-[#2563EB] cursor-pointer"
+                  >
+                    <Brain className="w-3.5 h-3.5" />
+                    <span>Enable AI Reasoning</span>
+                  </button>
+                )
               )}
 
               <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1F2937] cursor-pointer">
@@ -356,7 +435,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
 
               <button
                 type="submit"
-                disabled={loading || !file}
+                disabled={loading || (pasteMode ? !pastedText.trim() : !file)}
                 className="button button-primary text-sm"
               >
                 <Stethoscope className="w-4 h-4" />
@@ -392,15 +471,15 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({ onSaved, onOpenInL
                     >
                       Test {cat?.short_name ?? catId}
                     </button>
-                    <a
-                      href={`/api/pdf/sample/${catId}`}
-                      download={`sample_${catId}_report.pdf`}
+                    <button
+                      type="button"
+                      onClick={() => void api.downloadSamplePdf(catId)}
                       aria-label={`Download sample ${cat?.short_name ?? catId} PDF`}
                       title={`Download sample ${cat?.short_name ?? catId} PDF`}
-                      className="px-2.5 py-2 border-l border-[#D1D9E6] muted hover:text-[#2563EB]"
+                      className="px-2.5 py-2 border-l border-[#D1D9E6] muted hover:text-[#2563EB] cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
-                    </a>
+                    </button>
                   </div>
                 );
               })}

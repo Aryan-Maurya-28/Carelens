@@ -2,17 +2,27 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Brain,
   ClipboardList,
   FileUp,
   Layers,
   LayoutDashboard,
   Moon,
   RefreshCw,
+  Server,
+  Settings,
   Stethoscope,
   Sun,
 } from 'lucide-react';
-import { api } from './api';
+import {
+  api,
+  detectRuntimeMode,
+  getSavedApiBase,
+  setSavedApiBase,
+  type RuntimeMode,
+} from './api';
 import { AssessmentLab } from './components/AssessmentLab';
+import { ClinicalDialog } from './components/ClinicalDialog';
 import { HistoryPage } from './components/HistoryPage';
 import { ModelInsightsPage } from './components/ModelInsightsPage';
 import { MultiScreenPage } from './components/MultiScreenPage';
@@ -47,8 +57,19 @@ export function App() {
   );
   const [metrics, setMetrics] = useState<AllModelsMetricsResponse | null>(null);
   const [history, setHistory] = useState<AssessmentListResponse | null>(null);
-  const [backendStatus, setBackendStatus] = useState<'loading' | 'online' | 'offline'>('loading');
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>('standalone');
+  const [ready, setReady] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState(() => getSavedApiBase());
+  const [openRouterKeyInput, setOpenRouterKeyInput] = useState(
+    () => api.getOpenRouterConfig().apiKey
+  );
+  const [openRouterModelInput, setOpenRouterModelInput] = useState(
+    () => api.getOpenRouterConfig().model
+  );
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [aiRefreshKey, setAiRefreshKey] = useState(0);
   const [labPrefill, setLabPrefill] = useState<{
     diseaseId: DiseaseId;
     features: Record<string, number>;
@@ -60,42 +81,52 @@ export function App() {
       const h = await api.assessments();
       setHistory(h);
     } catch {
-      // handled by top-level status
+      // handled silently
     }
   }, []);
 
-  const loadAll = useCallback(async () => {
-    setBackendStatus('loading');
-    setLoadError(null);
-    try {
-      const [health, diseaseResp, metricsResp, histResp] = await Promise.all([
-        api.health(),
-        api.diseases(),
-        api.metrics(),
-        api.assessments(),
-      ]);
-      if (health.status === 'ok') {
-        setBackendStatus('online');
-      } else {
-        setBackendStatus('offline');
-      }
-      setDiseases(diseaseResp.diseases);
-      setDisclaimer(diseaseResp.disclaimer);
-      setMetrics(metricsResp);
-      setHistory(histResp);
-    } catch (err) {
-      setBackendStatus('offline');
-      setLoadError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to reach the FastAPI backend on http://127.0.0.1:8000.'
-      );
-    }
+  const loadAll = useCallback(async (explicitApiBase?: string) => {
+    const mode = await detectRuntimeMode(explicitApiBase);
+    setRuntimeMode(mode);
+    const [diseaseResp, metricsResp, histResp] = await Promise.all([
+      api.diseases(),
+      api.metrics(),
+      api.assessments(),
+    ]);
+    setDiseases(diseaseResp.diseases);
+    setDisclaimer(diseaseResp.disclaimer);
+    setMetrics(metricsResp);
+    setHistory(histResp);
+    setReady(true);
+    return mode;
   }, []);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReconnecting(true);
+    setSettingsMsg(null);
+    try {
+      setSavedApiBase(apiUrlInput);
+      api.setOpenRouterConfig(openRouterKeyInput, openRouterModelInput);
+      const mode = await loadAll(apiUrlInput);
+      setAiRefreshKey((k) => k + 1);
+      if (apiUrlInput.trim() && mode === 'standalone') {
+        setSettingsMsg(
+          'Could not reach that FastAPI URL — continuing seamlessly in Standalone Browser Mode.'
+        );
+      } else if (mode === 'api') {
+        setSettingsMsg('Connected to live FastAPI backend (SQLite + joblib/SHAP).');
+      } else {
+        setSettingsMsg('Settings saved. Running full application in Standalone Browser Mode.');
+      }
+    } finally {
+      setReconnecting(false);
+    }
+  };
 
   const handleStartAssessment = (diseaseId: DiseaseId) => {
     setLabPrefill(null);
@@ -156,7 +187,7 @@ export function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleTheme}
@@ -168,37 +199,29 @@ export function App() {
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            <span
-              className="soft-pill"
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsMsg(null);
+                setSettingsOpen(true);
+              }}
+              aria-label="Runtime mode and AI settings"
+              title="Configure backend API or OpenRouter AI key"
+              className="soft-pill cursor-pointer hover:translate-y-[-1px] transition"
               style={{
-                color:
-                  backendStatus === 'online'
-                    ? 'var(--soft-green-text)'
-                    : backendStatus === 'loading'
-                    ? 'var(--soft-muted)'
-                    : 'var(--soft-danger-text)',
+                color: runtimeMode === 'api' ? 'var(--soft-green-text)' : 'var(--soft-blue)',
               }}
             >
               <span
-                className={`w-2 h-2 rounded-full ${
-                  backendStatus === 'loading' ? 'animate-pulse' : ''
-                }`}
+                className="w-2 h-2 rounded-full"
                 style={{
-                  backgroundColor:
-                    backendStatus === 'online'
-                      ? '#22C55E'
-                      : backendStatus === 'loading'
-                      ? '#6B7280'
-                      : '#DC2626',
+                  backgroundColor: runtimeMode === 'api' ? '#22C55E' : '#2563EB',
                 }}
                 aria-hidden="true"
               />
-              {backendStatus === 'online'
-                ? 'API Online'
-                : backendStatus === 'loading'
-                ? 'Connecting'
-                : 'API Offline'}
-            </span>
+              <span>{runtimeMode === 'api' ? 'API Online' : 'Standalone'}</span>
+              <Settings className="w-3.5 h-3.5 opacity-75" />
+            </button>
           </div>
         </div>
 
@@ -227,17 +250,9 @@ export function App() {
 
       {/* Main workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7">
-        {backendStatus === 'offline' ? (
-          <div className="surface text-center space-y-4 max-w-xl mx-auto mt-10">
-            <h1 className="text-lg font-bold text-[#1F2937]">Backend API Unreachable</h1>
-            <p className="text-sm muted">{loadError}</p>
-            <p className="text-xs font-mono-num well-sm p-3 text-[#1F2937]">
-              uvicorn app.main:app --reload --port 8000
-            </p>
-            <button type="button" onClick={loadAll} className="button button-primary text-xs">
-              <RefreshCw className="w-3.5 h-3.5" />
-              Retry Connection
-            </button>
+        {!ready ? (
+          <div className="surface text-center max-w-md mx-auto mt-10">
+            <p className="text-sm muted">Initializing CareLens AI clinical engine...</p>
           </div>
         ) : (
           <>
@@ -246,6 +261,9 @@ export function App() {
                 diseases={diseases}
                 history={history}
                 disclaimer={disclaimer}
+                storageLabel={
+                  runtimeMode === 'api' ? 'Stored in SQLite' : 'Saved in browser'
+                }
                 onStartAssessment={handleStartAssessment}
                 onNavigate={setView}
               />
@@ -261,20 +279,136 @@ export function App() {
               />
             )}
             {view === 'pdf' && (
-              <PdfUploadPage onSaved={refreshHistory} onOpenInLab={handleOpenFromPdf} />
+              <PdfUploadPage
+                key={aiRefreshKey}
+                onSaved={refreshHistory}
+                onOpenInLab={handleOpenFromPdf}
+                onOpenSettings={() => {
+                  setSettingsMsg(null);
+                  setSettingsOpen(true);
+                }}
+              />
             )}
             {view === 'screen' && (
               <MultiScreenPage diseases={diseases} onSaved={refreshHistory} />
             )}
             {view === 'models' && <ModelInsightsPage metrics={metrics} />}
-            {view === 'history' && <HistoryPage history={history} onRefresh={refreshHistory} />}
+            {view === 'history' && (
+              <HistoryPage
+                history={history}
+                onRefresh={refreshHistory}
+                storageLabel={
+                  runtimeMode === 'api'
+                    ? 'local SQLite database'
+                    : 'browser localStorage (works offline)'
+                }
+              />
+            )}
           </>
         )}
       </main>
 
+      {/* Runtime & AI Settings Dialog */}
+      <ClinicalDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Runtime Engine & AI Settings"
+        subtitle={
+          runtimeMode === 'api'
+            ? 'Currently connected to live FastAPI backend'
+            : 'Currently running 100% locally in your browser (no backend required)'
+        }
+      >
+        <form onSubmit={handleSaveSettings} className="space-y-5 text-xs">
+          <div className="well p-3.5 space-y-2">
+            <div className="flex items-center gap-2 font-bold text-[#1F2937]">
+              <Server className="w-4 h-4 stat--accent" />
+              Optional FastAPI Backend URL
+            </div>
+            <p className="muted leading-relaxed">
+              Leave blank to run the complete app standalone in the browser (exact trained ML
+              weights, SHAP explanations, client-side PDF parsing, sample PDFs &amp; localStorage
+              history). Or enter a running FastAPI URL (e.g.{' '}
+              <code className="font-mono-num">http://127.0.0.1:8000</code>) to sync with SQLite
+              and server-side models.
+            </p>
+            <label htmlFor="settings-api-url" className="visually-hidden">
+              FastAPI backend URL
+            </label>
+            <input
+              id="settings-api-url"
+              type="url"
+              placeholder="http://127.0.0.1:8000"
+              value={apiUrlInput}
+              onChange={(e) => setApiUrlInput(e.target.value)}
+              className="clinical-input font-mono-num"
+            />
+          </div>
+
+          <div className="well p-3.5 space-y-2">
+            <div className="flex items-center gap-2 font-bold text-[#1F2937]">
+              <Brain className="w-4 h-4 stat--accent" />
+              Optional OpenRouter AI Key (Standalone PDF Reasoning)
+            </div>
+            <p className="muted leading-relaxed">
+              Stored strictly in this browser&apos;s localStorage to enable AI reasoning PDF
+              extraction &amp; follow-up Q&amp;A when running without the backend. Leave blank to
+              use the built-in local deterministic clinical parser.
+            </p>
+            <div className="space-y-2">
+              <label htmlFor="settings-or-key" className="block font-semibold text-[#1F2937]">
+                API Key
+              </label>
+              <input
+                id="settings-or-key"
+                type="password"
+                autoComplete="off"
+                placeholder="sk-or-v1-..."
+                value={openRouterKeyInput}
+                onChange={(e) => setOpenRouterKeyInput(e.target.value)}
+                className="clinical-input font-mono-num"
+              />
+              <label htmlFor="settings-or-model" className="block font-semibold text-[#1F2937]">
+                Model ID
+              </label>
+              <input
+                id="settings-or-model"
+                type="text"
+                value={openRouterModelInput}
+                onChange={(e) => setOpenRouterModelInput(e.target.value)}
+                className="clinical-input font-mono-num"
+              />
+            </div>
+          </div>
+
+          {settingsMsg && (
+            <div className="well p-3 stat--accent font-semibold">{settingsMsg}</div>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="button button-neutral text-xs"
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              disabled={reconnecting}
+              className="button button-primary text-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${reconnecting ? 'animate-spin' : ''}`} />
+              {reconnecting ? 'Checking...' : 'Save & Apply'}
+            </button>
+          </div>
+        </form>
+      </ClinicalDialog>
+
       <footer className="border-t border-[#D1D9E6]/70 bg-[#F0F4F8] py-4 px-4 sm:px-6 text-center text-[11px] muted no-print">
-        CareLens AI · Multi-Disease Risk Prediction &amp; SHAP Explainability · Synthetic Benchmark
-        Prototype — Not for clinical diagnosis.
+        CareLens AI · Multi-Disease Risk Prediction &amp; SHAP Explainability ·{' '}
+        {runtimeMode === 'api' ? 'Connected to FastAPI Backend' : 'Standalone Browser Application'}{' '}
+        · Synthetic Benchmark Prototype — Not for clinical diagnosis.
       </footer>
     </div>
   );

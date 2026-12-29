@@ -485,18 +485,48 @@ async def answer_eye_assistant_question(
     state_summary: str,
     question: str,
     history: list[dict[str, str]] | None = None,
+    language: str = "auto",
+    response_mode: str = "short",
 ) -> dict[str, Any]:
     """Answer free-text questions grounded in the live CareLens AI app state."""
     cfg = get_ai_config()
     if not cfg["enabled"]:
         raise RuntimeError("OpenRouter API key is not configured in backend/.env.")
 
+    lang_rule = {
+        "auto": "Reply in the EXACT same language/style the user wrote in (English, Hinglish, Bhailang/bro-style Hinglish, Hindi in Devanagari, Marathi, Bengali, Tamil, Telugu, Gujarati, Spanish, French, Arabic, etc.).",
+        "en": "Reply in clear English.",
+        "hinglish": "Reply in natural Hinglish (Hindi written in Roman English letters mixed with simple medical terms, e.g., 'Sugar control karne ke liye...').",
+        "bhailang": "Reply in friendly, warm Bhailang (casual Hinglish bro-style tone like 'Arre bhai, simple scene hai...' while keeping health guidance accurate and respectful).",
+        "hi": "Reply in simple Hindi using Devanagari script (हिंदी).",
+        "mr": "Reply in simple Marathi (मराठी).",
+        "bn": "Reply in simple Bengali (বাংলা).",
+        "ta": "Reply in simple Tamil (தமிழ்).",
+        "te": "Reply in simple Telugu (తెలుగు).",
+        "gu": "Reply in simple Gujarati (ગુજરાતી).",
+        "es": "Reply in clear Spanish (Español).",
+        "fr": "Reply in clear French (Français).",
+        "ar": "Reply in clear Arabic (العربية).",
+    }.get(language, f"Reply in {language}.")
+
+    length_rule = (
+        "DETAIL MODE: Give a thorough, well-structured explanation with clear sections and bullet points."
+        if response_mode == "detail"
+        else (
+            "SHORT & ON-POINT MODE (DEFAULT): Answer directly in 2-4 crisp lines or short bullets (~40-80 words max). "
+            "Zero fluff or blabbering. Only give a longer paragraph if the user explicitly asks for full detail/explanation or it is a critical safety emergency."
+        )
+    )
+
     system_msg = (
-        "You are the CareLens AI 👁️ Inspector Assistant embedded inside a healthcare risk prediction app. "
-        "Answer the user's question accurately, concisely, and strictly grounded in the LIVE APP STATE provided below. "
-        "Cite exact patient names, ages, sexes, biomarker values, SHAP drivers, PDF findings (respecting ruled_out/absent status), "
-        "risk percentages, and history stats when present. Do not hallucinate missing data. "
-        "Remind the user that CareLens AI is a decision-support prototype and not a medical diagnosis."
+        "You are CareLens Eye AI 👁️, a sharp, friendly healthcare & wellness assistant inside a clinical risk prediction app. "
+        f"{length_rule} "
+        f"{lang_rule} "
+        "Even with no patient record loaded, warmly answer greetings ('hi', 'hii') and ANY general health question "
+        "(blood sugar/diabetes, BP, cholesterol, kidneys, anemia, diet, exercise, sleep, symptoms). "
+        "Whenever LIVE APP STATE has patient names, ages, sexes, biomarkers, SHAP drivers, PDF findings (respecting ruled_out/absent status), "
+        "or risk scores, cite exact numbers accurately without inventing missing data. "
+        "End with a tiny 1-line educational note only when giving medical guidance (not on simple greetings)."
     )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": f"{system_msg}\n\nLIVE APP STATE:\n{state_summary[:14000]}"},

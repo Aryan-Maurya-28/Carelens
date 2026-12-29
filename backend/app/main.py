@@ -283,6 +283,8 @@ class AssistantAskRequest(BaseModel):
     state_summary: str = Field(..., min_length=1, max_length=20000)
     question: str = Field(..., min_length=1, max_length=2000)
     history: list[dict[str, str]] = Field(default_factory=list)
+    language: str = Field(default="auto", max_length=20)
+    response_mode: str = Field(default="short", max_length=12)
 
 
 @app.post("/api/assistant/decide")
@@ -308,6 +310,8 @@ async def assistant_ask(payload: AssistantAskRequest) -> dict[str, Any]:
             state_summary=payload.state_summary,
             question=payload.question,
             history=payload.history,
+            language=payload.language,
+            response_mode=payload.response_mode,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AI assistant request failed: {exc}") from exc

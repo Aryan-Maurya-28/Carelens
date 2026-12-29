@@ -370,7 +370,11 @@ export const api = {
     stateSummary: string;
     question: string;
     history?: { role: 'user' | 'assistant'; content: string }[];
+    language?: string;
+    responseMode?: 'short' | 'detail';
   }): Promise<{ model: string; answer: string }> => {
+    const language = payload.language ?? 'auto';
+    const responseMode = payload.responseMode ?? 'short';
     if (currentMode === 'api') {
       return requestJson<{ model: string; answer: string }>(apiUrl('/api/assistant/ask'), {
         method: 'POST',
@@ -378,6 +382,8 @@ export const api = {
           state_summary: payload.stateSummary,
           question: payload.question,
           history: payload.history ?? [],
+          language,
+          response_mode: responseMode,
         }),
       });
     }
@@ -385,7 +391,31 @@ export const api = {
     if (!cfg.apiKey) {
       throw new Error('NO_KEY');
     }
-    const systemMsg = `You are the CareLens AI Inspector Assistant embedded inside a healthcare risk prediction app. Answer strictly grounded in the LIVE APP STATE below. Cite exact patient names, ages, sexes, biomarker values, SHAP drivers, PDF findings (respecting ruled_out/absent status), risk percentages, and history stats when present. Do not invent missing data. Remind the user this is decision support, not a medical diagnosis.\n\nLIVE APP STATE:\n${payload.stateSummary.slice(0, 14000)}`;
+    const langRule: Record<string, string> = {
+      auto: 'Reply in the EXACT same language/style the user wrote in (English, Hinglish, Bhailang, Hindi Devanagari, Marathi, Bengali, Tamil, Telugu, Gujarati, Spanish, French, Arabic, etc.).',
+      en: 'Reply in clear English.',
+      hinglish: 'Reply in natural Hinglish (Hindi written in Roman letters mixed with simple medical words).',
+      bhailang: 'Reply in friendly Bhailang (casual Hinglish bro-style tone like "Arre bhai, sun..." while staying accurate and respectful).',
+      hi: 'Reply in simple Hindi (हिंदी Devanagari script).',
+      mr: 'Reply in simple Marathi (मराठी).',
+      bn: 'Reply in simple Bengali (বাংলা).',
+      ta: 'Reply in simple Tamil (தமிழ்).',
+      te: 'Reply in simple Telugu (తెలుగు).',
+      gu: 'Reply in simple Gujarati (ગુજરાતી).',
+      es: 'Reply in clear Spanish (Español).',
+      fr: 'Reply in clear French (Français).',
+      ar: 'Reply in clear Arabic (العربية).',
+    };
+    const lengthRule =
+      responseMode === 'detail'
+        ? 'DETAIL MODE: Give a thorough, well-structured explanation with clear bullet points.'
+        : 'SHORT & ON-POINT MODE (DEFAULT): Answer directly in 2-4 crisp lines or short bullets (~40-80 words max). No fluff or blabbering. Only expand into longer paragraphs if the user explicitly asks for full detail or it is an urgent safety emergency.';
+    const systemMsg = `You are CareLens Eye AI, a sharp, friendly healthcare & wellness assistant inside the CareLens AI risk prediction app.
+- ${lengthRule}
+- ${langRule[language] ?? `Reply in ${language}.`}
+- Even with no patient record loaded, warmly answer greetings ("hi", "hii") and ANY general health question (sugar, BP, cholesterol, kidneys, anemia, diet, exercise, sleep, symptoms).
+- When LIVE APP STATE contains patient records, PDF findings, biomarkers, SHAP drivers, or risk scores, cite exact tracked values (respecting ruled_out/absent findings) without inventing missing numbers.
+- Keep any disclaimer to 1 tiny line when giving health advice (skip it on greetings).\n\nLIVE APP STATE:\n${payload.stateSummary.slice(0, 14000)}`;
     const messages: { role: string; content: string }[] = [{ role: 'system', content: systemMsg }];
     for (const t of (payload.history ?? []).slice(-6)) {
       messages.push({ role: t.role, content: t.content.slice(0, 2000) });

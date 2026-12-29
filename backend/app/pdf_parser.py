@@ -342,6 +342,157 @@ def _find_numeric(text: str, patterns: list[str]) -> tuple[float, str] | None:
     return None
 
 
+def extract_patient_details(text: str, extracted: dict[str, float] | None = None) -> dict[str, Any]:
+    """Extract patient demographics, IDs, dates, facility, physician, and key vitals from report text."""
+    ext = extracted or {}
+    details: dict[str, Any] = {
+        "name": None,
+        "age": None,
+        "age_display": None,
+        "sex": None,
+        "patient_id": None,
+        "dob": None,
+        "report_date": None,
+        "referred_by": None,
+        "facility": None,
+        "study_type": None,
+        "blood_pressure": None,
+        "heart_rate": None,
+        "bmi": None,
+        "height": None,
+        "weight": None,
+        "spo2": None,
+        "extras": [],
+    }
+
+    # Patient Name (avoid matching trailing field labels on the same line)
+    name_pats = [
+        r"\b(?:patient\s+name|full\s+name|pt\.?\s+name|patient|name)\s*[:\-]\s*([^\r\n|]+)",
+    ]
+    for pat in name_pats:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            raw = re.split(
+                r"\s{2,}|\b(?:age|sex|gender|dob|date|mrn|id|uhid|report|study|blood\s+pressure|bp|ref(?:erred)?)\s*[:\-/]",
+                m.group(1),
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0]
+            clean = re.sub(r"\s+", " ", raw).strip(" .,:;-|")
+            if 2 <= len(clean) <= 64 and not re.match(r"^(?:male|female|adult|report|test|lab)\b$", clean, re.I):
+                details["name"] = clean
+                break
+
+    # Composite Age / Sex (e.g. "Age/Sex: 58/M" or "58Y / Female")
+    comp = re.search(
+        r"\b(?:age\s*/\s*(?:sex|gender))\s*[:\-]?\s*(\d{2})\s*(?:y|yr|yrs|years?)?\s*[/\-,\s]\s*(male|female|m|f)\b",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if comp:
+        age_num = int(comp.group(1))
+        if 1 <= age_num <= 120:
+            details["age"] = age_num
+            details["age_display"] = f"{age_num} yrs"
+        details["sex"] = "Male" if comp.group(2).lower().startswith("m") else "Female"
+
+    # Individual Age & Sex fallbacks from extracted map or text
+    if details["age"] is None:
+        if "age" in ext:
+            a = int(round(ext["age"]))
+            details["age"] = a
+            details["age_display"] = f"{a} yrs"
+        else:
+            am = _find_numeric(text, [
+                r"\bage\s*[:\-/]?\s*(\d{2})\s*(?:y|yr|yrs|years)?\b",
+                r"\b(\d{2})\s*(?:year|yr)[\s\-]?old\b",
+            ])
+            if am and 1 <= am[0] <= 120:
+                a = int(am[0])
+                details["age"] = a
+                details["age_display"] = f"{a} yrs"
+
+    if details["sex"] is None:
+        if "sex" in ext:
+            details["sex"] = "Male" if int(round(ext["sex"])) == 1 else "Female"
+        else:
+            sm = re.search(r"\b(?:sex|gender)\s*[:\-]?\s*(male|female|m\b|f\b)", text, flags=re.IGNORECASE)
+            if sm:
+                details["sex"] = "Male" if sm.group(1).lower().startswith("m") else "Female"
+
+    # Patient ID / MRN / UHID
+    pid_m = re.search(r"\b(?:patient\s*id|mrn|uhid|accession(?:\s*no)?|lab\s*(?:id|no)|id\s*no)\s*[:\-#]?\s*([A-Z0-9\-/]{3,28})", text, flags=re.IGNORECASE)
+    if pid_m:
+        details["patient_id"] = pid_m.group(1).strip()
+
+    # DOB
+    dob_m = re.search(r"\b(?:dob|date\s+of\s+birth|birth\s+date)\s*[:\-]?\s*(\d{1,4}[\-/]\d{1,2}[\-/]\d{1,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})", text, flags=re.IGNORECASE)
+    if dob_m:
+        details["dob"] = dob_m.group(1).strip()
+
+    # Report Date
+    date_m = re.search(r"\b(?:report\s+date|study\s+date|collected(?:\s+on)?|date\s+of\s+service|test\s+date|date)\s*[:\-]?\s*(\d{1,4}[\-/]\d{1,2}[\-/]\d{1,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})", text, flags=re.IGNORECASE)
+    if date_m:
+        details["report_date"] = date_m.group(1).strip()
+
+    # Referring Physician
+    doc_m = re.search(r"\b(?:referred\s+by|ordering\s+physician|physician|doctor|consultant|attending)\s*[:\-]\s*([^\r\n|]{3,50})", text, flags=re.IGNORECASE)
+    if doc_m:
+        details["referred_by"] = re.sub(r"\s+", " ", doc_m.group(1)).strip(" .,:;")
+
+    # Study / Report Type line
+    study_m = re.search(r"\b(?:report\s+type|study|examination|panel)\s*[:\-]\s*([^\r\n|]{3,60})", text, flags=re.IGNORECASE)
+    if study_m:
+        details["study_type"] = re.sub(r"\s+", " ", study_m.group(1)).strip(" .,:;")
+
+    # Facility (usually 2nd line with Hospital / Lab / Diagnostics / Imaging / Center / Clinic / Institute)
+    fac_m = re.search(r"^([^\r\n]{4,80}(?:laboratory|lab|hospital|clinic|diagnostics|imaging|radiology|institute|center|centre)[^\r\n]{0,30})$", text, flags=re.IGNORECASE | re.MULTILINE)
+    if fac_m:
+        details["facility"] = re.sub(r"\s+", " ", fac_m.group(1)).strip()
+
+    # Vitals (full systolic/diastolic BP, HR, SpO2, Height, Weight, BMI)
+    bp_full = re.search(r"\b(?:resting\s+|systolic\s+)?(?:blood\s+pressure|bp)\s*[:\-=]?\s*(\d{2,3}\s*/\s*\d{2,3})\s*(?:mm\s?hg)?", text, flags=re.IGNORECASE)
+    if bp_full:
+        details["blood_pressure"] = f"{re.sub(r'\\s+', '', bp_full.group(1))} mmHg"
+    elif "resting_bp" in ext:
+        details["blood_pressure"] = f"{ext['resting_bp']:g} mmHg"
+
+    hr_m = _find_numeric(text, [r"\b(?:heart\s+rate|pulse(?:\s+rate)?|hr)\s*[:\-=]?\s*(\d{2,3})\s*(?:bpm|/min)"])
+    if hr_m and 35 <= hr_m[0] <= 230:
+        details["heart_rate"] = f"{hr_m[0]:g} bpm"
+
+    spo2_m = _find_numeric(text, [r"\b(?:spo2|oxygen\s+saturation|o2\s+sat)\s*[:\-=]?\s*(\d{2,3})\s*%"])
+    if spo2_m and 50 <= spo2_m[0] <= 100:
+        details["spo2"] = f"{spo2_m[0]:g}%"
+
+    ht_m = _find_numeric(text, [r"\bheight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*(cm)\b"])
+    wt_m = _find_numeric(text, [r"\bweight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*(kg)\b"])
+    if ht_m:
+        details["height"] = f"{ht_m[0]:g} cm"
+    if wt_m:
+        details["weight"] = f"{wt_m[0]:g} kg"
+    if "bmi" in ext:
+        details["bmi"] = f"{ext['bmi']:g} kg/m²"
+
+    # Notable supplemental markers for patient context
+    extras_specs = [
+        ("eGFR", [r"\begfr\s*[:\-=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:ml/min(?:/1\.73m2)?)?"], "mL/min/1.73m²"),
+        ("LDL", [r"\bldl(?:\s+cholesterol)?\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*(?:mg/dl)?"], "mg/dL"),
+        ("HDL", [r"\bhdl(?:\s+cholesterol)?\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*(?:mg/dl)?"], "mg/dL"),
+        ("Triglycerides", [r"\btriglycerides?\s*[:\-=]?\s*(\d{2,4}(?:\.\d+)?)\s*(?:mg/dl)?"], "mg/dL"),
+        ("WBC", [r"\bwbc(?:\s+count)?\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?|\d{4,5})"], "/µL or ×10³/µL"),
+        ("Platelets", [r"\bplatelets?(?:\s+count)?\s*[:\-=]?\s*(\d{2,3}(?:,\d{3})?|\d{5,6})"], "/µL or ×10³/µL"),
+    ]
+    for label, pats, unit in extras_specs:
+        for pat in pats:
+            em = re.search(pat, text, flags=re.IGNORECASE)
+            if em:
+                details["extras"].append({"label": label, "value": f"{em.group(1)} {unit}".strip()})
+                break
+
+    return details
+
+
 def extract_biomarkers(text: str) -> tuple[dict[str, float], list[dict[str, Any]]]:
     """Extract normalized numeric/categorical biomarkers and source snippets from report text."""
     extracted: dict[str, float] = {}
@@ -366,7 +517,19 @@ def extract_biomarkers(text: str) -> tuple[dict[str, float], list[dict[str, Any]
             "snippet": snippet,
         })
 
-    # Demographics
+    # Demographics (supports "Age: 58 years", "58 yo", and composite "Age/Sex: 58/M")
+    comp_as = re.search(
+        r"\b(?:age\s*/\s*(?:sex|gender))\s*[:\-]?\s*(\d{2})\s*(?:y|yr|yrs|years?)?\s*[/\-,\s]\s*(male|female|m|f)\b",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if comp_as:
+        age_c = float(comp_as.group(1))
+        if 18 <= age_c <= 95:
+            record("age", "Age", age_c, "yrs", comp_as.group(0).strip())
+        sex_c = 1.0 if comp_as.group(2).lower().startswith("m") else 0.0
+        record("sex", "Biological Sex", sex_c, "", comp_as.group(0).strip(), "Male" if sex_c == 1 else "Female")
+
     m = _find_numeric(text, [
         r"\bage\s*[:\-/]?\s*(\d{2})\s*(?:y|yr|yrs|years)?\b",
         r"\b(\d{2})\s*(?:year|yr)[\s\-]?old\b",
@@ -379,6 +542,14 @@ def extract_biomarkers(text: str) -> tuple[dict[str, float], list[dict[str, Any]
         raw_sex = sex_match.group(1).lower()
         val = 1.0 if raw_sex.startswith("m") else 0.0
         record("sex", "Biological Sex", val, "", re.sub(r"\s+", " ", sex_match.group(0)).strip(), "Male" if val == 1 else "Female")
+
+    # Auto-compute BMI from Height (cm) and Weight (kg) if BMI isn't stated explicitly
+    if "bmi" not in extracted:
+        ht_m = _find_numeric(text, [r"\bheight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*cm\b"])
+        wt_m = _find_numeric(text, [r"\bweight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*kg\b"])
+        if ht_m and wt_m and 110 <= ht_m[0] <= 230 and 25 <= wt_m[0] <= 250:
+            bmi_est = _clip(round(wt_m[0] / ((ht_m[0] / 100.0) ** 2), 1), 15.0, 55.0)
+            record("bmi", "Body Mass Index (from H/W)", bmi_est, "kg/m²", f"{ht_m[0]:g} cm, {wt_m[0]:g} kg")
 
     # Blood Pressure (capture systolic from e.g. 142/88 mmHg)
     bp_match = _find_numeric(text, [
@@ -481,6 +652,16 @@ def extract_biomarkers(text: str) -> tuple[dict[str, float], list[dict[str, Any]
         if bun:
             urea_est = _clip(round(bun[0] * 2.14, 0), 10, 220)
             record("blood_urea", "Blood Urea (est. from BUN)", urea_est, "mg/dL", bun[1])
+
+    # mmol/L unit conversions when explicitly labelled in SI units
+    if "glucose" not in extracted:
+        g_si = _find_numeric(text, [r"\bfasting\s+(?:plasma\s+|blood\s+)?glucose\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?)\s*mmol/l"])
+        if g_si:
+            record("glucose", "Fasting Glucose (from mmol/L)", _clip(round(g_si[0] * 18.018, 0), 55, 320), "mg/dL", g_si[1])
+    if "cholesterol" not in extracted:
+        c_si = _find_numeric(text, [r"\b(?:total\s+)?cholesterol\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?)\s*mmol/l"])
+        if c_si:
+            record("cholesterol", "Total Cholesterol (from mmol/L)", _clip(round(c_si[0] * 38.67, 0), 100, 480), "mg/dL", c_si[1])
 
     # Cross-populate glucose <-> blood_glucose_random if only one appears
     if "glucose" in extracted and "blood_glucose_random" not in extracted:

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,6 +23,18 @@ export const ShapChart: React.FC<ShapChartProps> = ({
   explanationSpace,
   maxFeatures = 8,
 }) => {
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 540
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 539px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const top = contributions.slice(0, maxFeatures).map((c) => ({
     ...c,
     shortLabel: `${c.label} (${c.display_value})`,
@@ -69,8 +81,8 @@ export const ShapChart: React.FC<ShapChartProps> = ({
             <YAxis
               type="category"
               dataKey="label"
-              width={158}
-              tick={{ fill: '#1F2937', fontSize: 12 }}
+              width={isNarrow ? 108 : 158}
+              tick={{ fill: '#1F2937', fontSize: isNarrow ? 10 : 12 }}
             />
             <Tooltip
               cursor={{ fill: 'rgba(148, 163, 184, 0.16)' }}

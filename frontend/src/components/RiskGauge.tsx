@@ -40,11 +40,12 @@ export const RiskGauge: React.FC<RiskGaugeProps> = ({
       : 'var(--soft-danger-text)';
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center w-full">
       <svg
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
+        className={compact ? 'w-full max-w-[180px] h-auto' : 'w-full max-w-[240px] h-auto'}
         role="img"
         aria-label={`Predicted risk score ${clamped.toFixed(1)} percent, ${riskTier} risk tier`}
       >

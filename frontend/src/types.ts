@@ -270,6 +270,26 @@ export interface PdfDiagnosisSummary {
   disclaimer: string;
 }
 
+export interface ExtractedPatientDetails {
+  name?: string | null;
+  age?: number | null;
+  age_display?: string | null;
+  sex?: string | null;
+  patient_id?: string | null;
+  dob?: string | null;
+  report_date?: string | null;
+  referred_by?: string | null;
+  facility?: string | null;
+  study_type?: string | null;
+  blood_pressure?: string | null;
+  heart_rate?: string | null;
+  bmi?: string | null;
+  height?: string | null;
+  weight?: string | null;
+  spo2?: string | null;
+  extras?: { label: string; value: string }[];
+}
+
 export interface PdfAnalyzeResponse {
   filename: string;
   page_count: number;
@@ -279,6 +299,7 @@ export interface PdfAnalyzeResponse {
   effective_category: string;
   effective_category_name: string;
   category_scores: { category: string; score: number }[];
+  patient_details?: ExtractedPatientDetails;
   extraction_engine?: 'openrouter_ai_hybrid' | 'local_regex';
   ai_used?: boolean;
   ai_model?: string | null;

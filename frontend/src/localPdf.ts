@@ -9,6 +9,7 @@ import type {
   ClinicalFinding,
   DiseaseId,
   ExtractedBiomarker,
+  ExtractedPatientDetails,
   FeatureDefinition,
   PdfCategoryInfo,
   PdfDiagnosisSummary,
@@ -688,6 +689,155 @@ function findNumeric(text: string, patterns: RegExp[]): { val: number; snippet: 
   return null;
 }
 
+export function extractPatientDetails(
+  text: string,
+  extracted: Record<string, number> = {}
+): ExtractedPatientDetails {
+  const details: ExtractedPatientDetails = {
+    name: null,
+    age: null,
+    age_display: null,
+    sex: null,
+    patient_id: null,
+    dob: null,
+    report_date: null,
+    referred_by: null,
+    facility: null,
+    study_type: null,
+    blood_pressure: null,
+    heart_rate: null,
+    bmi: null,
+    height: null,
+    weight: null,
+    spo2: null,
+    extras: [],
+  };
+
+  // Patient Name (stop cleanly before sibling labels like Age:, Sex:, Date:, MRN:)
+  const nameMatch = text.match(
+    /\b(?:patient\s+name|full\s+name|pt\.?\s+name|patient|name)\s*[:-]\s*([^\r\n|]+)/i
+  );
+  if (nameMatch) {
+    const raw = nameMatch[1].split(
+      /\s{2,}|\b(?:age|sex|gender|dob|date|mrn|id|uhid|report|study|blood\s+pressure|bp|ref(?:erred)?)\s*[:\-/]/i
+    )[0];
+    const clean = raw.replace(/\s+/g, ' ').replace(/^[ .,:;\-|]+|[ .,:;\-|]+$/g, '');
+    if (
+      clean.length >= 2 &&
+      clean.length <= 64 &&
+      !/^(?:male|female|adult|report|test|lab)\b$/i.test(clean)
+    ) {
+      details.name = clean;
+    }
+  }
+
+  // Composite Age/Sex (e.g., "Age/Sex: 58/M" or "58Y / Female")
+  const comp = text.match(
+    /\b(?:age\s*\/\s*(?:sex|gender))\s*[:-]?\s*(\d{2})\s*(?:y|yr|yrs|years?)?\s*[/\-,\s]\s*(male|female|m|f)\b/i
+  );
+  if (comp) {
+    const a = parseInt(comp[1], 10);
+    if (a >= 1 && a <= 120) {
+      details.age = a;
+      details.age_display = `${a} yrs`;
+    }
+    details.sex = comp[2].toLowerCase().startsWith('m') ? 'Male' : 'Female';
+  }
+
+  if (details.age === null) {
+    if ('age' in extracted) {
+      const a = Math.round(extracted.age);
+      details.age = a;
+      details.age_display = `${a} yrs`;
+    } else {
+      const am = findNumeric(text, [
+        /\bage\s*[:\-/]?\s*(\d{2})\s*(?:y|yr|yrs|years)?\b/i,
+        /\b(\d{2})\s*(?:year|yr)[\s-]?old\b/i,
+      ]);
+      if (am && am.val >= 1 && am.val <= 120) {
+        const a = Math.round(am.val);
+        details.age = a;
+        details.age_display = `${a} yrs`;
+      }
+    }
+  }
+
+  if (!details.sex) {
+    if ('sex' in extracted) {
+      details.sex = Math.round(extracted.sex) === 1 ? 'Male' : 'Female';
+    } else {
+      const sm = text.match(/\b(?:sex|gender)\s*[:-]?\s*(male|female|m\b|f\b)/i);
+      if (sm) details.sex = sm[1].toLowerCase().startsWith('m') ? 'Male' : 'Female';
+    }
+  }
+
+  const pidM = text.match(
+    /\b(?:patient\s*id|mrn|uhid|accession(?:\s*no)?|lab\s*(?:id|no)|id\s*no)\s*[:\-#]?\s*([A-Z0-9\-/]{3,28})/i
+  );
+  if (pidM) details.patient_id = pidM[1].trim();
+
+  const dobM = text.match(
+    /\b(?:dob|date\s+of\s+birth|birth\s+date)\s*[:-]?\s*(\d{1,4}[-/]\d{1,2}[-/]\d{1,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})/i
+  );
+  if (dobM) details.dob = dobM[1].trim();
+
+  const dateM = text.match(
+    /\b(?:report\s+date|study\s+date|collected(?:\s+on)?|date\s+of\s+service|test\s+date|date)\s*[:-]?\s*(\d{1,4}[-/]\d{1,2}[-/]\d{1,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})/i
+  );
+  if (dateM) details.report_date = dateM[1].trim();
+
+  const docM = text.match(
+    /\b(?:referred\s+by|ordering\s+physician|physician|doctor|consultant|attending)\s*[:-]\s*([^\r\n|]{3,50})/i
+  );
+  if (docM) details.referred_by = docM[1].replace(/\s+/g, ' ').replace(/[ .,:;]+$/, '').trim();
+
+  const studyM = text.match(/\b(?:report\s+type|study|examination|panel)\s*[:-]\s*([^\r\n|]{3,60})/i);
+  if (studyM) details.study_type = studyM[1].replace(/\s+/g, ' ').replace(/[ .,:;]+$/, '').trim();
+
+  const facM = text.match(
+    /^([^\r\n]{4,80}(?:laboratory|lab|hospital|clinic|diagnostics|imaging|radiology|institute|center|centre)[^\r\n]{0,30})$/im
+  );
+  if (facM) details.facility = facM[1].replace(/\s+/g, ' ').trim();
+
+  const bpFull = text.match(
+    /\b(?:resting\s+|systolic\s+)?(?:blood\s+pressure|bp)\s*[:\-=]?\s*(\d{2,3}\s*\/\s*\d{2,3})\s*(?:mm\s?hg)?/i
+  );
+  if (bpFull) {
+    details.blood_pressure = `${bpFull[1].replace(/\s+/g, '')} mmHg`;
+  } else if ('resting_bp' in extracted) {
+    details.blood_pressure = `${extracted.resting_bp} mmHg`;
+  }
+
+  const hrM = findNumeric(text, [/\b(?:heart\s+rate|pulse(?:\s+rate)?|hr)\s*[:\-=]?\s*(\d{2,3})\s*(?:bpm|\/min)/i]);
+  if (hrM && hrM.val >= 35 && hrM.val <= 230) details.heart_rate = `${hrM.val} bpm`;
+
+  const spo2M = findNumeric(text, [/\b(?:spo2|oxygen\s+saturation|o2\s+sat)\s*[:\-=]?\s*(\d{2,3})\s*%/i]);
+  if (spo2M && spo2M.val >= 50 && spo2M.val <= 100) details.spo2 = `${spo2M.val}%`;
+
+  const htM = findNumeric(text, [/\bheight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*cm\b/i]);
+  const wtM = findNumeric(text, [/\bweight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*kg\b/i]);
+  if (htM) details.height = `${htM.val} cm`;
+  if (wtM) details.weight = `${wtM.val} kg`;
+  if ('bmi' in extracted) details.bmi = `${extracted.bmi} kg/m²`;
+
+  const extras: { label: string; value: string }[] = [];
+  const extraSpecs: [string, RegExp, string][] = [
+    ['eGFR', /\begfr\s*[:\-=]?\s*(\d{1,3}(?:\.\d+)?)/i, 'mL/min/1.73m²'],
+    ['LDL', /\bldl(?:\s+cholesterol)?\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)/i, 'mg/dL'],
+    ['HDL', /\bhdl(?:\s+cholesterol)?\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)/i, 'mg/dL'],
+    ['Triglycerides', /\btriglycerides?\s*[:\-=]?\s*(\d{2,4}(?:\.\d+)?)/i, 'mg/dL'],
+    ['WBC', /\bwbc(?:\s+count)?\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?|\d{4,5})/i, ''],
+    ['Platelets', /\bplatelets?(?:\s+count)?\s*[:\-=]?\s*(\d{2,3}(?:,\d{3})?|\d{5,6})/i, ''],
+  ];
+  for (const [label, re, unit] of extraSpecs) {
+    const m = text.match(re);
+    if (m) extras.push({ label, value: `${m[1]} ${unit}`.trim() });
+  }
+  details.extras = extras;
+
+  return details;
+}
+
 export function extractBiomarkers(
   text: string
 ): { featureMap: Record<string, number>; records: ExtractedBiomarker[] } {
@@ -735,7 +885,17 @@ export function extractBiomarkers(
     });
   };
 
-  // Demographics
+  // Demographics (supports composite "Age/Sex: 58/M" too)
+  const compAs = text.match(
+    /\b(?:age\s*\/\s*(?:sex|gender))\s*[:-]?\s*(\d{2})\s*(?:y|yr|yrs|years?)?\s*[/\-,\s]\s*(male|female|m|f)\b/i
+  );
+  if (compAs) {
+    const ageC = parseFloat(compAs[1]);
+    if (ageC >= 18 && ageC <= 95) record('age', 'Age', ageC, 'yrs', compAs[0].trim());
+    const sexC = compAs[2].toLowerCase().startsWith('m') ? 1 : 0;
+    record('sex', 'Biological Sex', sexC, '', compAs[0].trim(), sexC === 1 ? 'Male' : 'Female');
+  }
+
   const ageM = findNumeric(text, [
     /\bage\s*[:\-/]?\s*(\d{2})\s*(?:y|yr|yrs|years)?\b/i,
     /\b(\d{2})\s*(?:year|yr)[\s-]?old\b/i,
@@ -748,6 +908,16 @@ export function extractBiomarkers(
   if (sexM) {
     const val = sexM[1].toLowerCase().startsWith('m') ? 1 : 0;
     record('sex', 'Biological Sex', val, '', sexM[0].replace(/\s+/g, ' ').trim(), val === 1 ? 'Male' : 'Female');
+  }
+
+  // Compute BMI from Height (cm) + Weight (kg) if BMI isn't stated explicitly
+  if (!('bmi' in extracted)) {
+    const htM = findNumeric(text, [/\bheight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*cm\b/i]);
+    const wtM = findNumeric(text, [/\bweight\s*[:\-=]?\s*(\d{2,3}(?:\.\d+)?)\s*kg\b/i]);
+    if (htM && wtM && htM.val >= 110 && htM.val <= 230 && wtM.val >= 25 && wtM.val <= 250) {
+      const bmiEst = clip(Math.round((wtM.val / (htM.val / 100) ** 2) * 10) / 10, 15.0, 55.0);
+      record('bmi', 'Body Mass Index (from H/W)', bmiEst, 'kg/m²', `${htM.val} cm, ${wtM.val} kg`);
+    }
   }
 
   // Blood Pressure
@@ -819,6 +989,16 @@ export function extractBiomarkers(
   if (!('blood_urea' in extracted)) {
     const bun = findNumeric(text, [/\bbun\s*[:\-=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:mg\/dl)?/i]);
     if (bun) record('blood_urea', 'Blood Urea (est. from BUN)', clip(Math.round(bun.val * 2.14), 10, 220), 'mg/dL', bun.snippet);
+  }
+
+  // mmol/L unit conversions when explicitly reported in SI units
+  if (!('glucose' in extracted)) {
+    const gSi = findNumeric(text, [/\bfasting\s+(?:plasma\s+|blood\s+)?glucose\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?)\s*mmol\/l/i]);
+    if (gSi) record('glucose', 'Fasting Glucose (from mmol/L)', clip(Math.round(gSi.val * 18.018), 55, 320), 'mg/dL', gSi.snippet);
+  }
+  if (!('cholesterol' in extracted)) {
+    const cSi = findNumeric(text, [/\b(?:total\s+)?cholesterol\s*[:\-=]?\s*(\d{1,2}(?:\.\d+)?)\s*mmol\/l/i]);
+    if (cSi) record('cholesterol', 'Total Cholesterol (from mmol/L)', clip(Math.round(cSi.val * 38.67), 100, 480), 'mg/dL', cSi.snippet);
   }
 
   if ('glucose' in extracted && !('blood_glucose_random' in extracted)) {

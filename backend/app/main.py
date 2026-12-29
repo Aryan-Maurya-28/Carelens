@@ -19,6 +19,7 @@ from app.ai_extractor import (
 )
 from app.clinical_metadata import DISEASES, DISCLAIMER, RISK_TIERS
 from app.db import (
+    clear_assessments,
     delete_assessment,
     get_assessment,
     init_db,
@@ -32,6 +33,7 @@ from app.pdf_parser import (
     detect_report_category,
     extract_biomarkers,
     extract_clinical_findings,
+    extract_patient_details,
     extract_text_from_pdf,
     select_target_panels,
     synthesize_diagnosis,
@@ -258,6 +260,12 @@ def remove_assessment(assessment_id: int) -> dict[str, Any]:
     return {"deleted": True, "id": assessment_id}
 
 
+@app.delete("/api/assessments")
+def remove_all_assessments() -> dict[str, Any]:
+    deleted_count = clear_assessments()
+    return {"cleared": True, "deleted_count": deleted_count}
+
+
 class PdfFollowupRequest(BaseModel):
     conversation_state: list[dict[str, Any]]
     question: str = Field(..., min_length=2, max_length=1000)
@@ -336,6 +344,7 @@ async def analyze_pdf_report(
     detected_category, category_scores = detect_report_category(raw_text)
     extracted_map, extracted_records = extract_biomarkers(raw_text)
     findings = extract_clinical_findings(raw_text)
+    patient_details = extract_patient_details(raw_text, extracted_map)
 
     # 2. Optional AI Reasoning Extraction (OpenRouter prime-intellect/intellect-4:free)
     ai_status = get_public_ai_status()
@@ -387,7 +396,20 @@ async def analyze_pdf_report(
     effective_category = detected_category if (category == "auto" or category not in CATEGORY_MAP) else category
     target_panels = select_target_panels(effective_category, extracted_map)
 
-    clean_label = patient_label.strip() or filename.rsplit(".", 1)[0]
+    # Refresh patient_details after AI extraction may have enriched age/sex/bmi
+    patient_details = extract_patient_details(raw_text, extracted_map)
+    default_label_from_pdf = patient_details.get("name") or filename.rsplit(".", 1)[0]
+    raw_user_label = patient_label.strip()
+    file_stem = filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").strip()
+    use_extracted_name = bool(patient_details.get("name")) and (
+        not raw_user_label
+        or raw_user_label.lower() in {"pdf report patient", filename.rsplit(".", 1)[0].lower(), file_stem.lower()}
+        or raw_user_label.startswith("Sample ")
+    )
+    clean_label = str(patient_details["name"]) if use_extracted_name else (raw_user_label or str(default_label_from_pdf))
+    demo_parts = [p for p in (patient_details.get("age_display"), patient_details.get("sex")) if p]
+    if demo_parts and demo_parts[0] not in clean_label:
+        clean_label = f"{clean_label} ({', '.join(demo_parts)})"
     predictions: list[dict[str, Any]] = []
     panel_coverage: dict[str, dict[str, Any]] = {}
 
@@ -397,7 +419,7 @@ async def analyze_pdf_report(
         pred = registry.predict(
             disease_id=disease_id,
             validated_features=validated,
-            patient_label=f"{clean_label} ({CATEGORY_MAP[effective_category]['short_name']} PDF)",
+            patient_label=clean_label,
         )
         if save_to_history:
             aid, created_at = save_assessment(
@@ -451,6 +473,7 @@ async def analyze_pdf_report(
         "effective_category": effective_category,
         "effective_category_name": CATEGORY_MAP[effective_category]["name"],
         "category_scores": category_scores,
+        "patient_details": patient_details,
         "extraction_engine": "openrouter_ai_hybrid" if ai_used else "local_regex",
         "ai_used": ai_used,
         "ai_model": ai_model,

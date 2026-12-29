@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, Award } from 'lucide-react';
 import {
   Bar,
@@ -30,6 +30,17 @@ export const ModelInsightsPage: React.FC<ModelInsightsPageProps> = ({ metrics })
   const [selectedDisease, setSelectedDisease] = useState<DiseaseId>('heart_disease');
   const [sortKey, setSortKey] = useState<SortKey>('cv_roc_auc_mean');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 540
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 539px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const report = metrics?.diseases[selectedDisease];
 
@@ -104,7 +115,7 @@ export const ModelInsightsPage: React.FC<ModelInsightsPageProps> = ({ metrics })
           </p>
         </div>
 
-        <div className="well-sm inline-flex p-1.5 gap-1">
+        <div className="well-sm flex flex-wrap p-1.5 gap-1">
           {(['heart_disease', 'diabetes', 'ckd'] as DiseaseId[]).map((id) => (
             <button
               key={id}
@@ -122,7 +133,7 @@ export const ModelInsightsPage: React.FC<ModelInsightsPageProps> = ({ metrics })
       </div>
 
       {/* Dataset & Champion Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="surface p-4">
           <div className="text-xs muted font-medium">Champion Algorithm</div>
           <div className="text-base font-bold stat--accent mt-1 flex items-center gap-1.5">
@@ -315,8 +326,8 @@ export const ModelInsightsPage: React.FC<ModelInsightsPageProps> = ({ metrics })
                 <div className="text-2xl font-bold font-mono-num stat--warn mt-1">{cm.fp}</div>
               </div>
               <div className="well p-4">
-                <div className="text-[11px] font-bold uppercase text-[#B91C1C]">False Negative</div>
-                <div className="text-2xl font-bold font-mono-num text-[#B91C1C] mt-1">{cm.fn}</div>
+                <div className="text-[11px] font-bold uppercase" style={{ color: 'var(--soft-danger-text)' }}>False Negative</div>
+                <div className="text-2xl font-bold font-mono-num mt-1" style={{ color: 'var(--soft-danger-text)' }}>{cm.fn}</div>
               </div>
               <div className="well p-4">
                 <div className="text-[11px] font-bold uppercase stat--accent">True Positive</div>
@@ -353,7 +364,12 @@ export const ModelInsightsPage: React.FC<ModelInsightsPageProps> = ({ metrics })
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#D1D9E6" horizontal={false} />
                 <XAxis type="number" tick={{ fontSize: 11, fill: '#4B5563' }} tickFormatter={(v: number) => `${v}%`} />
-                <YAxis type="category" dataKey="label" width={155} tick={{ fontSize: 11.5, fill: '#1F2937' }} />
+                <YAxis
+                  type="category"
+                  dataKey="label"
+                  width={isNarrow ? 108 : 155}
+                  tick={{ fontSize: isNarrow ? 10 : 11.5, fill: '#1F2937' }}
+                />
                 <Tooltip
                   formatter={(val: number) => [`${val.toFixed(1)}%`, 'Relative SHAP Share']}
                   contentStyle={{ borderRadius: '0.75rem', border: '1px solid #D1D9E6', backgroundColor: '#FFFFFF', fontSize: '12px' }}

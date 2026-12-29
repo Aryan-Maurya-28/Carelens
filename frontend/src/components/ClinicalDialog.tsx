@@ -55,25 +55,25 @@ export const ClinicalDialog: React.FC<ClinicalDialogProps> = ({
       {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
     >
       <div
-        className="flex items-start justify-between gap-4 border-b px-6 py-4 sticky top-0 z-10"
+        className="flex items-start justify-between gap-3 border-b px-4 py-3 sm:px-6 sm:py-4 sticky top-0 z-10"
         style={{ backgroundColor: 'var(--soft-bg)', borderColor: 'var(--soft-divider)' }}
       >
-        <div>
-          <h1 id={titleId} className="text-lg font-semibold text-[#1F2937]">
+        <div className="min-w-0">
+          <h1 id={titleId} className="text-base sm:text-lg font-semibold text-[#1F2937] break-words">
             {title}
           </h1>
-          {subtitle && <p className="text-xs muted mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-xs muted mt-0.5 break-words">{subtitle}</p>}
         </div>
         <button
           type="button"
           onClick={() => ref.current?.close()}
           aria-label="Close dialog"
-          className="button-icon"
+          className="button-icon shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="p-6">{children}</div>
+      <div className="p-4 sm:p-6">{children}</div>
     </dialog>
   );
 };

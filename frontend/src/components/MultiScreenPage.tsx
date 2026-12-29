@@ -107,7 +107,11 @@ export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSa
               high: 'High-Risk Multi-Morbid Case',
             };
             const textColor =
-              tier === 'low' ? '#15803D' : tier === 'moderate' ? '#C2410C' : '#B91C1C';
+              tier === 'low'
+                ? 'var(--soft-green-text)'
+                : tier === 'moderate'
+                ? 'var(--soft-orange-text)'
+                : 'var(--soft-danger-text)';
             return (
               <button
                 key={tier}
@@ -175,7 +179,7 @@ export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSa
           </div>
 
           {/* 3 side-by-side gauges */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {Object.values(batchResult.results).map((res) => (
               <div
                 key={res.disease_id}

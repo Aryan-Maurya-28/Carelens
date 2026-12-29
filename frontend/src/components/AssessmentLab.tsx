@@ -74,7 +74,8 @@ export const AssessmentLab: React.FC<AssessmentLabProps> = ({
     if (!disease) return;
     if (prefill && prefill.diseaseId === disease.id) {
       setFormValues({ ...prefill.features });
-      setPatientLabel(`PDF Import — ${prefill.label.replace(/\.pdf$/i, '')}`);
+      const cleanedLbl = prefill.label.replace(/\.pdf$/i, '').trim();
+      setPatientLabel(cleanedLbl || 'Imported PDF Patient');
       setResult(null);
       setSimResult(null);
       setErrorMsg(null);
@@ -238,7 +239,11 @@ export const AssessmentLab: React.FC<AssessmentLabProps> = ({
         </span>
         {Object.entries(disease.presets).map(([key, preset]) => {
           const textColor =
-            key === 'low' ? '#15803D' : key === 'moderate' ? '#C2410C' : '#B91C1C';
+            key === 'low'
+              ? 'var(--soft-green-text)'
+              : key === 'moderate'
+              ? 'var(--soft-orange-text)'
+              : 'var(--soft-danger-text)';
           return (
             <button
               key={key}
@@ -685,10 +690,10 @@ export const AssessmentLab: React.FC<AssessmentLabProps> = ({
                 style={{
                   color:
                     result.risk_tier === 'Low'
-                      ? '#15803D'
+                      ? 'var(--soft-green-text)'
                       : result.risk_tier === 'Critical'
-                      ? '#B91C1C'
-                      : '#C2410C',
+                      ? 'var(--soft-danger-text)'
+                      : 'var(--soft-orange-text)',
                 }}
               >
                 {result.risk_tier} Risk

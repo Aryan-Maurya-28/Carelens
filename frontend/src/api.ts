@@ -231,6 +231,13 @@ export const api = {
         })
       : localEngine.deleteAssessment(id),
 
+  clearAssessments: (): Promise<{ cleared: boolean; deleted_count: number }> =>
+    currentMode === 'api'
+      ? requestJson<{ cleared: boolean; deleted_count: number }>(apiUrl('/api/assessments'), {
+          method: 'DELETE',
+        })
+      : localEngine.clearAssessments(),
+
   exportAssessmentsCsv: async (): Promise<void> => {
     if (currentMode === 'api') {
       const res = await fetch(apiUrl('/api/assessments/export/csv'));

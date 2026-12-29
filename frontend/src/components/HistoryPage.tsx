@@ -22,6 +22,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [tierFilter, setTierFilter] = useState('all');
   const [detail, setDetail] = useState<PredictionResponse | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   const items = useMemo(() => {
     const raw = history?.items ?? [];
@@ -48,10 +50,36 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
   const confirmDelete = async () => {
     if (deleteId === null) return;
-    await api.deleteAssessment(deleteId);
-    setDeleteId(null);
-    onRefresh();
+    setClearing(true);
+    try {
+      await api.deleteAssessment(deleteId);
+      setDeleteId(null);
+      onRefresh();
+    } finally {
+      setClearing(false);
+    }
   };
+
+  const confirmClearAll = async () => {
+    setClearing(true);
+    try {
+      await api.clearAssessments();
+      setClearAllOpen(false);
+      setSearch('');
+      setDiseaseFilter('all');
+      setTierFilter('all');
+      onRefresh();
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const totalCount = history?.total ?? 0;
+
+  const deleteTarget = useMemo(
+    () => (deleteId === null ? null : history?.items.find((i) => i.id === deleteId) ?? null),
+    [deleteId, history]
+  );
 
   return (
     <div className="space-y-6">
@@ -61,18 +89,32 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             Patient Assessment History
           </h1>
           <p className="text-xs muted mt-0.5">
-            {history?.total ?? 0} total records persisted in {storageLabel}
+            {totalCount} total {totalCount === 1 ? 'record' : 'records'} persisted in {storageLabel}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void api.exportAssessmentsCsv()}
-          className="button text-xs py-2 px-3.5"
-        >
-          <Download className="w-3.5 h-3.5" />
-          Export CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={totalCount === 0 || clearing}
+            onClick={() => setClearAllOpen(true)}
+            className="button button-neutral text-xs py-2 px-3.5"
+            style={{ color: totalCount > 0 ? 'var(--soft-danger-text)' : undefined }}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Clear All
+          </button>
+
+          <button
+            type="button"
+            disabled={totalCount === 0}
+            onClick={() => void api.exportAssessmentsCsv()}
+            className="button text-xs py-2 px-3.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Semantic search & filter bar */}
@@ -174,10 +216,10 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                       style={{
                         color:
                           item.risk_tier === 'Low'
-                            ? '#15803D'
+                            ? 'var(--soft-green-text)'
                             : item.risk_tier === 'Critical'
-                            ? '#B91C1C'
-                            : '#C2410C',
+                            ? 'var(--soft-danger-text)'
+                            : 'var(--soft-orange-text)',
                       }}
                     >
                       {item.risk_tier}
@@ -190,22 +232,25 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     {new Date(item.created_at).toLocaleString()}
                   </td>
                   <td data-label="Actions">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openDetail(item.id)}
-                        aria-label={`Inspect assessment ${item.id}`}
-                        className="button-icon"
+                        aria-label={`Inspect assessment ${item.patient_label}`}
+                        className="button button-neutral text-xs py-1.5 px-2.5 min-h-[34px]"
                       >
-                        <Eye className="w-4 h-4" />
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteId(item.id)}
-                        aria-label={`Delete assessment ${item.id}`}
-                        className="button-icon text-[#B91C1C] hover:text-[#991B1B]"
+                        aria-label={`Clear assessment ${item.patient_label}`}
+                        className="button button-neutral text-xs py-1.5 px-2.5 min-h-[34px]"
+                        style={{ color: 'var(--soft-danger-text)' }}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Clear</span>
                       </button>
                     </div>
                   </td>
@@ -243,14 +288,18 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         )}
       </ClinicalDialog>
 
-      {/* Delete confirmation dialog */}
+      {/* Clear single record confirmation dialog */}
       <ClinicalDialog
         open={deleteId !== null}
         onClose={() => setDeleteId(null)}
-        title="Delete assessment record?"
-        subtitle="This action permanently removes the saved assessment from local history."
+        title="Clear this assessment record?"
+        subtitle={
+          deleteTarget
+            ? `${deleteTarget.patient_label} — ${deleteTarget.disease_name}`
+            : 'This action permanently removes the selected assessment from history.'
+        }
       >
-        <div className="flex justify-end gap-2.5">
+        <div className="flex flex-wrap justify-end gap-2.5">
           <button
             type="button"
             autoFocus
@@ -261,11 +310,49 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
           </button>
           <button
             type="button"
+            disabled={clearing}
             onClick={confirmDelete}
             className="button button-danger text-xs"
           >
-            Delete Record
+            <Trash2 className="w-3.5 h-3.5" />
+            {clearing ? 'Clearing...' : 'Clear Record'}
           </button>
+        </div>
+      </ClinicalDialog>
+
+      {/* Clear all history confirmation dialog */}
+      <ClinicalDialog
+        open={clearAllOpen}
+        onClose={() => setClearAllOpen(false)}
+        title="Clear all patient history?"
+        subtitle={`This will permanently remove all ${totalCount} saved assessment ${
+          totalCount === 1 ? 'record' : 'records'
+        } from ${storageLabel}.`}
+      >
+        <div className="space-y-4">
+          <p className="text-xs muted leading-relaxed">
+            Consider clicking <strong>Export CSV</strong> first if you want to keep a backup copy
+            of these reports before clearing.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2.5">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setClearAllOpen(false)}
+              className="button button-neutral text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={clearing}
+              onClick={confirmClearAll}
+              className="button button-danger text-xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {clearing ? 'Clearing All...' : `Clear All (${totalCount})`}
+            </button>
+          </div>
         </div>
       </ClinicalDialog>
     </div>

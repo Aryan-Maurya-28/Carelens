@@ -150,26 +150,26 @@ export function App() {
     <div className="min-h-screen flex flex-col bg-[#F0F4F8] text-[#1F2937]">
       {/* Sticky top clinical navigation bar */}
       <header className="sticky top-0 z-30 soft-header no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setView('overview')}
-            className="flex items-center gap-2.5 text-left cursor-pointer rounded-xl px-1 py-1"
+            className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer rounded-xl px-1 py-1 shrink-0"
           >
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-md">
-              <Activity className="w-5 h-5" />
+            <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-md shrink-0">
+              <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
             </span>
             <div>
-              <div className="text-sm font-bold tracking-tight text-[#1F2937] leading-none">
+              <div className="text-sm font-bold tracking-tight text-[#1F2937] leading-none whitespace-nowrap">
                 CareLens AI
               </div>
-              <div className="text-[11px] muted mt-0.5 leading-none">
+              <div className="hidden sm:block text-[11px] muted mt-0.5 leading-none whitespace-nowrap">
                 Clinical Risk Prediction
               </div>
             </div>
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1.5">
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1 xl:gap-1.5 min-w-0">
             {NAV_ITEMS.map((item) => {
               const active = view === item.id;
               return (
@@ -187,7 +187,7 @@ export function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -207,28 +207,30 @@ export function App() {
               }}
               aria-label="Runtime mode and AI settings"
               title="Configure backend API or OpenRouter AI key"
-              className="soft-pill cursor-pointer hover:translate-y-[-1px] transition"
+              className="soft-pill cursor-pointer hover:translate-y-[-1px] transition px-2.5 sm:px-3 py-1.5 whitespace-nowrap"
               style={{
                 color: runtimeMode === 'api' ? 'var(--soft-green-text)' : 'var(--soft-blue)',
               }}
             >
               <span
-                className="w-2 h-2 rounded-full"
+                className="w-2 h-2 rounded-full shrink-0"
                 style={{
                   backgroundColor: runtimeMode === 'api' ? '#22C55E' : '#2563EB',
                 }}
                 aria-hidden="true"
               />
-              <span>{runtimeMode === 'api' ? 'API Online' : 'Standalone'}</span>
-              <Settings className="w-3.5 h-3.5 opacity-75" />
+              <span className="hidden xs:inline sm:inline">
+                {runtimeMode === 'api' ? 'API Online' : 'Standalone'}
+              </span>
+              <Settings className="w-3.5 h-3.5 opacity-75 shrink-0" />
             </button>
           </div>
         </div>
 
-        {/* Mobile navigation strip */}
+        {/* Phone & tablet navigation strip */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden flex overflow-x-auto gap-1.5 px-4 pb-2.5 border-t border-[#D1D9E6]/60 pt-2"
+          className="lg:hidden flex overflow-x-auto gap-1.5 px-3 sm:px-5 pb-2 border-t border-[#D1D9E6]/60 pt-2"
         >
           {NAV_ITEMS.map((item) => {
             const active = view === item.id;
@@ -249,7 +251,7 @@ export function App() {
       </header>
 
       {/* Main workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7">
+      <main className="flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-6 lg:py-7 min-w-0">
         {!ready ? (
           <div className="surface text-center max-w-md mx-auto mt-10">
             <p className="text-sm muted">Initializing CareLens AI clinical engine...</p>

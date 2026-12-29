@@ -63,6 +63,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<PdfAnalyzeResponse | null>(null);
   const [expandedShap, setExpandedShap] = useState<DiseaseId | null>(null);
+  const [expandedInputs, setExpandedInputs] = useState<DiseaseId | null>(null);
   const [showRawText, setShowRawText] = useState(false);
   const [showReasoning, setShowReasoning] = useState(false);
   const [aiStatus, setAiStatus] = useState<PdfAiStatus | null>(null);
@@ -213,17 +214,18 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
     switch (status) {
       case 'High':
       case 'Critical':
+        return { color: 'var(--soft-danger-text)' };
       case 'detected':
-        return { color: '#C2410C' };
+        return { color: 'var(--soft-orange-text)' };
       case 'Low':
       case 'Flagged':
       case 'Moderate':
-        return { color: '#B45309' };
+        return { color: 'var(--soft-amber-text)' };
       case 'Normal':
       case 'ruled_out':
-        return { color: '#15803D' };
+        return { color: 'var(--soft-green-text)' };
       default:
-        return { color: '#4B5563' };
+        return { color: 'var(--soft-muted)' };
     }
   };
 
@@ -253,7 +255,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
           <legend className="text-xs font-bold uppercase tracking-wider muted">
             1. Select Report Category
           </legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {categories.map((cat) => {
               const active = selectedCategory === cat.id;
               return (
@@ -501,6 +503,68 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
       {/* Analysis Results */}
       {analysis && (
         <div className="space-y-6">
+          {/* Extracted Patient Details Profile Card */}
+          {(() => {
+            const pd = analysis.patient_details;
+            const fields: { label: string; value: string }[] = [];
+            if (pd?.name) fields.push({ label: 'Patient Name', value: pd.name });
+            if (pd?.age_display) fields.push({ label: 'Age', value: pd.age_display });
+            if (pd?.sex) fields.push({ label: 'Sex', value: pd.sex });
+            if (pd?.patient_id) fields.push({ label: 'Patient ID / MRN', value: pd.patient_id });
+            if (pd?.dob) fields.push({ label: 'Date of Birth', value: pd.dob });
+            if (pd?.report_date) fields.push({ label: 'Report Date', value: pd.report_date });
+            if (pd?.referred_by) fields.push({ label: 'Referred By', value: pd.referred_by });
+            if (pd?.facility) fields.push({ label: 'Facility / Lab', value: pd.facility });
+            if (pd?.study_type) fields.push({ label: 'Study / Panel', value: pd.study_type });
+            if (pd?.blood_pressure) fields.push({ label: 'Blood Pressure', value: pd.blood_pressure });
+            if (pd?.heart_rate) fields.push({ label: 'Heart Rate', value: pd.heart_rate });
+            if (pd?.spo2) fields.push({ label: 'SpO₂', value: pd.spo2 });
+            if (pd?.bmi) fields.push({ label: 'BMI', value: pd.bmi });
+            if (pd?.height) fields.push({ label: 'Height', value: pd.height });
+            if (pd?.weight) fields.push({ label: 'Weight', value: pd.weight });
+            if (pd?.extras?.length) {
+              for (const ex of pd.extras) fields.push(ex);
+            }
+            if (fields.length === 0 && !analysis.diagnosis.patient_summary) return null;
+            return (
+              <section className="surface space-y-3.5" aria-labelledby="patient-profile-heading">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 id="patient-profile-heading" className="text-sm sm:text-base font-bold text-[#1F2937]">
+                      Extracted Patient Profile
+                      {pd?.name ? ` — ${pd.name}` : ''}
+                    </h2>
+                    <p className="text-xs muted">
+                      Automatically pulled from report metadata and reflected across all risk assessments below
+                    </p>
+                  </div>
+                  {(pd?.age_display || pd?.sex) && (
+                    <span className="soft-pill stat--accent text-xs">
+                      {[pd?.age_display, pd?.sex].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
+                </div>
+                {analysis.diagnosis.patient_summary && (
+                  <p className="text-xs muted italic">{analysis.diagnosis.patient_summary}</p>
+                )}
+                {fields.length > 0 && (
+                  <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                    {fields.map((f) => (
+                      <div key={`${f.label}-${f.value}`} className="well p-3 min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wider muted">
+                          {f.label}
+                        </dt>
+                        <dd className="text-xs sm:text-sm font-semibold text-[#1F2937] mt-0.5 break-words">
+                          {f.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            );
+          })()}
+
           {/* Integrated Health Diagnosis Summary Card */}
           <section className="surface space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -527,6 +591,15 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                 </div>
                 <h2 className="text-lg font-bold text-[#1F2937]">
                   Integrated Health Diagnosis &amp; Risk Summary
+                  {analysis.patient_details?.name ? (
+                    <span className="block sm:inline sm:ml-2 text-sm font-semibold stat--accent">
+                      ({analysis.patient_details.name}
+                      {analysis.patient_details.age_display || analysis.patient_details.sex
+                        ? ` · ${[analysis.patient_details.age_display, analysis.patient_details.sex].filter(Boolean).join(', ')}`
+                        : ''}
+                      )
+                    </span>
+                  ) : null}
                 </h2>
               </div>
               <span
@@ -534,10 +607,10 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                 style={{
                   color:
                     analysis.diagnosis.overall_priority === 'Low'
-                      ? '#15803D'
+                      ? 'var(--soft-green-text)'
                       : analysis.diagnosis.overall_priority === 'Critical'
-                      ? '#B91C1C'
-                      : '#C2410C',
+                      ? 'var(--soft-danger-text)'
+                      : 'var(--soft-orange-text)',
                 }}
               >
                 {analysis.diagnosis.overall_priority} Priority
@@ -678,19 +751,31 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
             <h2 className="text-sm font-bold text-[#1F2937]">
               ML Disease Risk Assessments from Extracted Report Data
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {analysis.predictions.map((pred: PdfPredictionResult) => (
                 <div
                   key={pred.disease_id}
-                  className="surface flex flex-col justify-between gap-4"
+                  className="surface flex flex-col justify-between gap-4 min-w-0"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="text-sm font-bold text-[#1F2937]">{pred.disease_name}</h3>
-                        <p className="text-[11px] muted">{pred.model_name}</p>
+                        <p className="text-[11px] muted truncate">
+                          {pred.patient_label} · {pred.model_name}
+                        </p>
                       </div>
-                      <span className="soft-pill font-mono-num text-[10px] text-[#1F2937]">
+                      <span
+                        className="soft-pill font-mono-num text-[10px] shrink-0"
+                        style={{
+                          color:
+                            pred.coverage.coverage_pct >= 65
+                              ? 'var(--soft-green-text)'
+                              : pred.coverage.coverage_pct >= 35
+                              ? 'var(--soft-amber-text)'
+                              : 'var(--soft-danger-text)',
+                        }}
+                      >
                         {pred.coverage.matched_count}/{pred.coverage.total_features} fetched
                       </span>
                     </div>
@@ -703,19 +788,56 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                     />
 
                     <div className="mt-3 pt-3 border-t border-[#D1D9E6]/80 text-[11px] space-y-1.5">
-                      <div className="font-bold text-[#1F2937]">
-                        Data coverage: {pred.coverage.coverage_pct}% from PDF
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#1F2937]">
+                          Data coverage: {pred.coverage.coverage_pct}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedInputs((cur) => (cur === pred.disease_id ? null : pred.disease_id))
+                          }
+                          className="font-semibold stat--accent hover:underline cursor-pointer"
+                        >
+                          {expandedInputs === pred.disease_id ? 'Hide inputs' : 'See inputs'}
+                        </button>
                       </div>
                       <div
-                        className="meter meter--blue"
+                        className={`meter ${pred.coverage.coverage_pct >= 65 ? '' : pred.coverage.coverage_pct >= 35 ? 'meter--blue' : 'meter--warn'}`}
                         style={{ ['--value' as string]: `${Math.round(pred.coverage.coverage_pct)}%` }}
                         aria-hidden="true"
                       />
                       <p className="muted">
                         {pred.coverage.defaulted_count > 0
-                          ? `Remaining ${pred.coverage.defaulted_count} unmentioned fields used cohort defaults.`
+                          ? pred.coverage.coverage_pct < 40
+                            ? `Limited PDF data (${pred.coverage.defaulted_count} defaulted) — verify in Risk Lab for higher accuracy.`
+                            : `Remaining ${pred.coverage.defaulted_count} unmentioned fields used cohort defaults.`
                           : 'All required model features extracted directly from PDF.'}
                       </p>
+                      {expandedInputs === pred.disease_id && (
+                        <div className="well p-2.5 space-y-1.5 mt-1.5">
+                          <div>
+                            <span className="font-bold" style={{ color: 'var(--soft-green-text)' }}>
+                              From PDF ({pred.coverage.matched_labels.length}):{' '}
+                            </span>
+                            <span className="muted">
+                              {pred.coverage.matched_labels.length > 0
+                                ? pred.coverage.matched_labels.join(', ')
+                                : 'None'}
+                            </span>
+                          </div>
+                          {pred.coverage.defaulted_labels.length > 0 && (
+                            <div>
+                              <span className="font-bold" style={{ color: 'var(--soft-amber-text)' }}>
+                                Cohort Default ({pred.coverage.defaulted_labels.length}):{' '}
+                              </span>
+                              <span className="muted">
+                                {pred.coverage.defaulted_labels.join(', ')}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -732,7 +854,11 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onOpenInLab(pred.disease_id, pred.features, analysis.filename)
+                        onOpenInLab(
+                          pred.disease_id,
+                          pred.features,
+                          pred.patient_label || analysis.filename
+                        )
                       }
                       className="button button-primary text-xs py-2 w-full"
                     >

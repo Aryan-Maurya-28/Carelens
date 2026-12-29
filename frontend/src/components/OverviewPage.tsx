@@ -117,34 +117,34 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5 min-w-[270px]">
-            <div className="well p-4">
-              <div className="text-xs font-semibold muted">Mean Champion AUC</div>
-              <div className="text-2xl font-bold font-mono-num stat--up mt-1">{avgAuc}</div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-3.5 w-full lg:w-auto lg:min-w-[300px] xl:min-w-[340px]">
+            <div className="well p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold muted">Mean Champion AUC</div>
+              <div className="text-xl sm:text-2xl font-bold font-mono-num stat--up mt-1">{avgAuc}</div>
               <div className="meter mt-2" style={{ ['--value' as string]: '91%' }} aria-hidden="true" />
-              <div className="text-[11px] muted mt-1.5">5-fold stratified CV</div>
+              <div className="text-[10px] sm:text-[11px] muted mt-1.5">5-fold stratified CV</div>
             </div>
-            <div className="well p-4">
-              <div className="text-xs font-semibold muted">Clinical Cohorts</div>
-              <div className="text-2xl font-bold font-mono-num text-[#1F2937] mt-1">
+            <div className="well p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold muted">Clinical Cohorts</div>
+              <div className="text-xl sm:text-2xl font-bold font-mono-num text-[#1F2937] mt-1">
                 {totalSamples.toLocaleString()}
               </div>
               <div className="meter meter--blue mt-2" style={{ ['--value' as string]: '85%' }} aria-hidden="true" />
-              <div className="text-[11px] muted mt-1.5">Synthetic patient rows</div>
+              <div className="text-[10px] sm:text-[11px] muted mt-1.5">Synthetic patient rows</div>
             </div>
-            <div className="well p-4">
-              <div className="text-xs font-semibold muted">Disease Panels</div>
-              <div className="text-2xl font-bold font-mono-num stat--accent mt-1">
+            <div className="well p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold muted">Disease Panels</div>
+              <div className="text-xl sm:text-2xl font-bold font-mono-num stat--accent mt-1">
                 {diseases.length}
               </div>
-              <div className="text-[11px] muted mt-1">Heart · Diabetes · CKD</div>
+              <div className="text-[10px] sm:text-[11px] muted mt-1">Heart · Diabetes · CKD</div>
             </div>
-            <div className="well p-4">
-              <div className="text-xs font-semibold muted">Saved Assessments</div>
-              <div className="text-2xl font-bold font-mono-num text-[#1F2937] mt-1">
+            <div className="well p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold muted">Saved Assessments</div>
+              <div className="text-xl sm:text-2xl font-bold font-mono-num text-[#1F2937] mt-1">
                 {history?.total ?? 0}
               </div>
-              <div className="text-[11px] muted mt-1">{storageLabel}</div>
+              <div className="text-[10px] sm:text-[11px] muted mt-1">{storageLabel}</div>
             </div>
           </div>
         </div>
@@ -159,7 +159,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <span className="text-xs muted">Click any panel to open its calculator</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {diseases.map((d) => (
             <div
               key={d.id}
@@ -293,10 +293,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       style={{
                         color:
                           item.risk_tier === 'Low'
-                            ? '#15803D'
+                            ? 'var(--soft-green-text)'
                             : item.risk_tier === 'Critical'
-                            ? '#B91C1C'
-                            : '#C2410C',
+                            ? 'var(--soft-danger-text)'
+                            : 'var(--soft-orange-text)',
                       }}
                     >
                       {item.risk_tier}

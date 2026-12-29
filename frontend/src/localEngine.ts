@@ -14,6 +14,7 @@ import {
   detectReportCategory,
   extractBiomarkers,
   extractClinicalFindings,
+  extractPatientDetails,
   extractTextFromPdfBytes,
   flagBiomarker,
   REFERENCE_BOUNDS,
@@ -727,6 +728,17 @@ export const localEngine = {
     return { deleted: true, id };
   },
 
+  clearAssessments: async (): Promise<{ cleared: boolean; deleted_count: number }> => {
+    const count = readStore().length;
+    writeStore([]);
+    try {
+      localStorage.setItem(NEXT_ID_KEY, '0');
+    } catch {
+      // ignore
+    }
+    return { cleared: true, deleted_count: count };
+  },
+
   exportAssessmentsCsvText: (): string => {
     const all = readStore().slice(0, 500);
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -830,7 +842,27 @@ export const localEngine = {
     const effectiveCategory =
       category === 'auto' || !(category in CATEGORY_MAP) ? detectedCategory : category;
     const targetPanels = selectTargetPanels(effectiveCategory, extractedMap);
-    const cleanLabel = patientLabel.trim() || filename.replace(/\.pdf$/i, '');
+    const patientDetails = extractPatientDetails(rawText, extractedMap);
+    const rawUserLabel = patientLabel.trim();
+    const fileStem = filename.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const useExtractedName =
+      Boolean(patientDetails.name) &&
+      (!rawUserLabel ||
+        rawUserLabel.toLowerCase() === fileStem.toLowerCase() ||
+        rawUserLabel.toLowerCase() === filename.replace(/\.pdf$/i, '').toLowerCase() ||
+        rawUserLabel.startsWith('Sample '));
+    const cleanLabel = useExtractedName
+      ? String(patientDetails.name)
+      : rawUserLabel || patientDetails.name || fileStem;
+
+    const demoParts = [
+      patientDetails.age_display,
+      patientDetails.sex,
+    ].filter(Boolean);
+    const labelWithDemo =
+      demoParts.length > 0 && !cleanLabel.includes(demoParts[0] as string)
+        ? `${cleanLabel} (${demoParts.join(', ')})`
+        : cleanLabel;
 
     const predictions: PdfPredictionResult[] = [];
     for (const dId of targetPanels) {
@@ -840,7 +872,7 @@ export const localEngine = {
       const basePred = predictInternal(
         dId,
         validated,
-        `${cleanLabel} (${CATEGORY_MAP[effectiveCategory].short_name} PDF)`
+        labelWithDemo
       );
       if (saveToHistory) {
         const saved = saveLocalAssessment(
@@ -895,6 +927,7 @@ export const localEngine = {
       effective_category: effectiveCategory,
       effective_category_name: CATEGORY_MAP[effectiveCategory].name,
       category_scores: categoryScores,
+      patient_details: patientDetails,
       extraction_engine: aiUsed ? 'openrouter_ai_hybrid' : 'local_regex',
       ai_used: aiUsed,
       ai_model: aiModel,

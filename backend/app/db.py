@@ -179,3 +179,10 @@ def delete_assessment(assessment_id: int, db_path: Path = DB_PATH) -> bool:
         cur = conn.execute("DELETE FROM assessments WHERE id = ?", (assessment_id,))
         conn.commit()
         return cur.rowcount > 0
+
+
+def clear_assessments(db_path: Path = DB_PATH) -> int:
+    with _connect(db_path) as conn:
+        cur = conn.execute("DELETE FROM assessments")
+        conn.commit()
+        return int(cur.rowcount)

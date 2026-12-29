@@ -17,6 +17,7 @@ import { RiskGauge } from './RiskGauge';
 interface MultiScreenPageProps {
   diseases: DiseaseInfo[];
   onSaved: () => void;
+  onTriadChange?: (res: BatchScreeningResponse | null) => void;
 }
 
 const ICONS: Record<DiseaseId, React.ReactNode> = {
@@ -25,7 +26,11 @@ const ICONS: Record<DiseaseId, React.ReactNode> = {
   ckd: <Droplets className="w-4 h-4" />,
 };
 
-export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSaved }) => {
+export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({
+  diseases,
+  onSaved,
+  onTriadChange,
+}) => {
   const [patientLabel, setPatientLabel] = useState('Triad Screening — Outpatient');
   const [profileKey, setProfileKey] = useState<'low' | 'moderate' | 'high'>('moderate');
   const [saveToHistory, setSaveToHistory] = useState(false);
@@ -52,6 +57,7 @@ export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSa
         ckd,
       });
       setBatchResult(res);
+      onTriadChange?.(res);
       if (saveToHistory) onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Batch screening failed.');
@@ -171,8 +177,8 @@ export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSa
                   {batchResult.highest_risk_tier} Risk)
                 </div>
                 <div className="text-xs muted">
-                  Evaluated {batchResult.evaluated_count} disease models for{' '}
-                  {batchResult.patient_label}
+                  Patient: <strong className="text-[#1F2937]">{batchResult.patient_label}</strong> ·
+                  Evaluated {batchResult.evaluated_count} disease models
                 </div>
               </div>
             </div>
@@ -190,8 +196,11 @@ export const MultiScreenPage: React.FC<MultiScreenPageProps> = ({ diseases, onSa
                     <span className="soft-icon-badge h-9 w-9 text-[#2563EB]">
                       {ICONS[res.disease_id]}
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-sm font-bold text-[#1F2937]">{res.disease_name}</h3>
+                      <p className="text-[11px] font-semibold stat--accent break-words">
+                        Patient: {res.patient_label}
+                      </p>
                       <p className="text-[11px] muted">{res.model_name}</p>
                     </div>
                   </div>

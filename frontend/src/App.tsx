@@ -23,6 +23,7 @@ import {
 } from './api';
 import { AssessmentLab } from './components/AssessmentLab';
 import { ClinicalDialog } from './components/ClinicalDialog';
+import { EyeAssistant } from './components/EyeAssistant';
 import { HistoryPage } from './components/HistoryPage';
 import { ModelInsightsPage } from './components/ModelInsightsPage';
 import { MultiScreenPage } from './components/MultiScreenPage';
@@ -32,8 +33,12 @@ import { useTheme } from './hooks/useTheme';
 import type {
   AllModelsMetricsResponse,
   AssessmentListResponse,
+  BatchScreeningResponse,
   DiseaseId,
   DiseaseInfo,
+  PdfAnalyzeResponse,
+  PredictionResponse,
+  SimulateResponse,
 } from './types';
 
 type ViewId = 'overview' | 'assess' | 'pdf' | 'screen' | 'models' | 'history';
@@ -70,6 +75,10 @@ export function App() {
   const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [aiRefreshKey, setAiRefreshKey] = useState(0);
+  const [latestPrediction, setLatestPrediction] = useState<PredictionResponse | null>(null);
+  const [latestSimulation, setLatestSimulation] = useState<SimulateResponse | null>(null);
+  const [latestPdf, setLatestPdf] = useState<PdfAnalyzeResponse | null>(null);
+  const [latestTriad, setLatestTriad] = useState<BatchScreeningResponse | null>(null);
   const [labPrefill, setLabPrefill] = useState<{
     diseaseId: DiseaseId;
     features: Record<string, number>;
@@ -278,6 +287,8 @@ export function App() {
                 onSaved={refreshHistory}
                 prefill={labPrefill}
                 onClearPrefill={handleClearPrefill}
+                onPredictionChange={setLatestPrediction}
+                onSimulationChange={setLatestSimulation}
               />
             )}
             {view === 'pdf' && (
@@ -285,6 +296,7 @@ export function App() {
                 key={aiRefreshKey}
                 onSaved={refreshHistory}
                 onOpenInLab={handleOpenFromPdf}
+                onPdfAnalyzed={setLatestPdf}
                 onOpenSettings={() => {
                   setSettingsMsg(null);
                   setSettingsOpen(true);
@@ -292,7 +304,11 @@ export function App() {
               />
             )}
             {view === 'screen' && (
-              <MultiScreenPage diseases={diseases} onSaved={refreshHistory} />
+              <MultiScreenPage
+                diseases={diseases}
+                onSaved={refreshHistory}
+                onTriadChange={setLatestTriad}
+              />
             )}
             {view === 'models' && <ModelInsightsPage metrics={metrics} />}
             {view === 'history' && (
@@ -406,6 +422,19 @@ export function App() {
           </div>
         </form>
       </ClinicalDialog>
+
+      <EyeAssistant
+        tracked={{
+          activeView: view,
+          runtimeMode,
+          latestPrediction,
+          latestSimulation,
+          latestPdf,
+          latestTriad,
+          history,
+          metrics,
+        }}
+      />
 
       <footer className="border-t border-[#D1D9E6]/70 bg-[#F0F4F8] py-4 px-4 sm:px-6 text-center text-[11px] muted no-print">
         CareLens AI · Multi-Disease Risk Prediction &amp; SHAP Explainability ·{' '}

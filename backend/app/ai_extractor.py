@@ -441,3 +441,92 @@ async def ask_followup_with_reasoning(
         "reasoning_preview": reasoning_text[:3000],
         "conversation_state": updated_messages,
     }
+
+
+async def run_decision_inspection(
+    state_items: list[Any],
+    questions: dict[str, Any],
+    model: str = "perplexity/pplx-decider-v1.3:free",
+) -> dict[str, Any]:
+    """Call OpenRouter Decisions API (/api/v1/decisions) with typed noul/choice/score questions."""
+    cfg = get_ai_config()
+    if not cfg["enabled"]:
+        raise RuntimeError("OpenRouter API key is not configured in backend/.env.")
+
+    decisions_url = "https://openrouter.ai/api/v1/decisions"
+    payload = {
+        "model": model.strip() or "perplexity/pplx-decider-v1.3:free",
+        "state": state_items,
+        "questions": questions,
+    }
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        resp = await client.post(
+            decisions_url,
+            headers={
+                "Authorization": f"Bearer {cfg['api_key']}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+        )
+
+    if resp.status_code == 429:
+        raise RuntimeError(f"{payload['model']} is temporarily rate-limited upstream (HTTP 429).")
+    if resp.status_code >= 400:
+        raise RuntimeError(f"OpenRouter Decisions API returned HTTP {resp.status_code}: {resp.text[:300]}")
+
+    body = resp.json()
+    if "error" in body:
+        raise RuntimeError(f"OpenRouter Decisions error: {body['error']}")
+    return body
+
+
+async def answer_eye_assistant_question(
+    state_summary: str,
+    question: str,
+    history: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Answer free-text questions grounded in the live CareLens AI app state."""
+    cfg = get_ai_config()
+    if not cfg["enabled"]:
+        raise RuntimeError("OpenRouter API key is not configured in backend/.env.")
+
+    system_msg = (
+        "You are the CareLens AI 👁️ Inspector Assistant embedded inside a healthcare risk prediction app. "
+        "Answer the user's question accurately, concisely, and strictly grounded in the LIVE APP STATE provided below. "
+        "Cite exact patient names, ages, sexes, biomarker values, SHAP drivers, PDF findings (respecting ruled_out/absent status), "
+        "risk percentages, and history stats when present. Do not hallucinate missing data. "
+        "Remind the user that CareLens AI is a decision-support prototype and not a medical diagnosis."
+    )
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": f"{system_msg}\n\nLIVE APP STATE:\n{state_summary[:14000]}"},
+    ]
+    for turn in (history or [])[-6:]:
+        role = turn.get("role")
+        content = turn.get("content")
+        if role in {"user", "assistant"} and content:
+            messages.append({"role": role, "content": str(content)[:2000]})
+    messages.append({"role": "user", "content": question.strip()})
+
+    async with httpx.AsyncClient(timeout=75.0) as client:
+        resp = await client.post(
+            cfg["url"],
+            headers={
+                "Authorization": f"Bearer {cfg['api_key']}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": cfg["model"],
+                "messages": messages,
+                "temperature": 0.2,
+            },
+        )
+    if resp.status_code == 429:
+        raise RuntimeError(f"{cfg['model']} is temporarily rate-limited upstream (HTTP 429).")
+    if resp.status_code >= 400:
+        raise RuntimeError(f"OpenRouter returned HTTP {resp.status_code}: {resp.text[:300]}")
+    body = resp.json()
+    if "error" in body:
+        raise RuntimeError(f"OpenRouter error: {body['error']}")
+    answer = str(body["choices"][0]["message"].get("content") or "").strip()
+    return {"model": cfg["model"], "answer": answer}

@@ -34,6 +34,7 @@ import { ShapChart } from './ShapChart';
 interface PdfUploadPageProps {
   onSaved: () => void;
   onOpenInLab: (diseaseId: DiseaseId, features: Record<string, number>, label: string) => void;
+  onPdfAnalyzed?: (analysis: PdfAnalyzeResponse | null) => void;
   onOpenSettings?: () => void;
 }
 
@@ -50,6 +51,7 @@ const CAT_ICON: Record<string, React.ReactNode> = {
 export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
   onSaved,
   onOpenInLab,
+  onPdfAnalyzed,
   onOpenSettings,
 }) => {
   const [categories, setCategories] = useState<PdfCategoryInfo[]>([]);
@@ -120,6 +122,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
         useAi
       );
       setAnalysis(res);
+      onPdfAnalyzed?.(res);
       setConversationState(res.conversation_state ?? null);
       setFollowupHistory([]);
       setFollowupError(null);
@@ -171,6 +174,7 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
           useAi
         );
         setAnalysis(res);
+        onPdfAnalyzed?.(res);
         setConversationState(res.conversation_state ?? null);
         setFollowupHistory([]);
         setFollowupError(null);
@@ -761,9 +765,11 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="min-w-0">
                         <h3 className="text-sm font-bold text-[#1F2937]">{pred.disease_name}</h3>
-                        <p className="text-[11px] muted truncate">
-                          {pred.patient_label} · {pred.model_name}
+                        <p className="text-xs font-semibold stat--accent break-words mt-0.5">
+                          <span className="muted font-medium">Patient: </span>
+                          {pred.patient_label}
                         </p>
+                        <p className="text-[11px] muted">{pred.model_name}</p>
                       </div>
                       <span
                         className="soft-pill font-mono-num text-[10px] shrink-0"
@@ -880,6 +886,9 @@ export const PdfUploadPage: React.FC<PdfUploadPageProps> = ({
                   >
                     <h3 className="text-sm font-bold text-[#1F2937]">
                       {p.disease_name} — Exact SHAP Feature Contributions
+                      <span className="block sm:inline sm:ml-2 text-xs font-semibold stat--accent">
+                        (Patient: {p.patient_label})
+                      </span>
                     </h3>
                     <ShapChart
                       contributions={p.contributions}

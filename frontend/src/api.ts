@@ -330,4 +330,87 @@ export const api = {
     const blob = await api.samplePdfBlob(category);
     triggerBlobDownload(blob, `sample_${category}_report.pdf`);
   },
+
+  assistantDecide: async (payload: {
+    model?: string;
+    state: unknown[];
+    questions: Record<string, unknown>;
+  }): Promise<Record<string, unknown>> => {
+    const model = payload.model?.trim() || 'perplexity/pplx-decider-v1.3:free';
+    if (currentMode === 'api') {
+      return requestJson<Record<string, unknown>>(apiUrl('/api/assistant/decide'), {
+        method: 'POST',
+        body: JSON.stringify({ model, state: payload.state, questions: payload.questions }),
+      });
+    }
+    const cfg = getLocalOpenRouterConfig();
+    if (!cfg.apiKey) {
+      throw new Error('NO_KEY');
+    }
+    const res = await fetch('https://openrouter.ai/api/v1/decisions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        state: payload.state,
+        questions: payload.questions,
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`OpenRouter Decisions HTTP ${res.status}${txt ? `: ${txt.slice(0, 180)}` : ''}`);
+    }
+    return (await res.json()) as Record<string, unknown>;
+  },
+
+  assistantAsk: async (payload: {
+    stateSummary: string;
+    question: string;
+    history?: { role: 'user' | 'assistant'; content: string }[];
+  }): Promise<{ model: string; answer: string }> => {
+    if (currentMode === 'api') {
+      return requestJson<{ model: string; answer: string }>(apiUrl('/api/assistant/ask'), {
+        method: 'POST',
+        body: JSON.stringify({
+          state_summary: payload.stateSummary,
+          question: payload.question,
+          history: payload.history ?? [],
+        }),
+      });
+    }
+    const cfg = getLocalOpenRouterConfig();
+    if (!cfg.apiKey) {
+      throw new Error('NO_KEY');
+    }
+    const systemMsg = `You are the CareLens AI Inspector Assistant embedded inside a healthcare risk prediction app. Answer strictly grounded in the LIVE APP STATE below. Cite exact patient names, ages, sexes, biomarker values, SHAP drivers, PDF findings (respecting ruled_out/absent status), risk percentages, and history stats when present. Do not invent missing data. Remind the user this is decision support, not a medical diagnosis.\n\nLIVE APP STATE:\n${payload.stateSummary.slice(0, 14000)}`;
+    const messages: { role: string; content: string }[] = [{ role: 'system', content: systemMsg }];
+    for (const t of (payload.history ?? []).slice(-6)) {
+      messages.push({ role: t.role, content: t.content.slice(0, 2000) });
+    }
+    messages.push({ role: 'user', content: payload.question.trim() });
+
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: cfg.model || 'prime-intellect/intellect-4:free',
+        messages,
+        temperature: 0.2,
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`OpenRouter HTTP ${res.status}${txt ? `: ${txt.slice(0, 180)}` : ''}`);
+    }
+    const body = (await res.json()) as { choices?: { message?: { content?: string } }[]; error?: unknown };
+    if (body.error) throw new Error(`OpenRouter error: ${JSON.stringify(body.error)}`);
+    const answer = String(body.choices?.[0]?.message?.content ?? '').trim();
+    return { model: cfg.model || 'prime-intellect/intellect-4:free', answer };
+  },
 };

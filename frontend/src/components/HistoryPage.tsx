@@ -265,11 +265,41 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       <ClinicalDialog
         open={detail !== null}
         onClose={() => setDetail(null)}
-        title={detail ? `${detail.patient_label} — ${detail.disease_name}` : 'Assessment Detail'}
-        subtitle={detail?.created_at ? `Recorded ${new Date(detail.created_at).toLocaleString()} · ${detail.model_name}` : undefined}
+        title={detail ? `${detail.disease_name} — Risk Assessment Report` : 'Assessment Detail'}
+        subtitle={detail ? `Patient: ${detail.patient_label}${detail.created_at ? ` · ${new Date(detail.created_at).toLocaleString()}` : ''}` : undefined}
       >
         {detail && (
           <div className="space-y-5">
+            <dl className="well grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 text-xs">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase tracking-wider muted">
+                  Patient Name
+                </dt>
+                <dd className="text-sm font-bold text-[#1F2937] mt-0.5 break-words">
+                  {detail.patient_label}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase tracking-wider muted">
+                  Disease Panel
+                </dt>
+                <dd className="font-semibold text-[#1F2937] mt-0.5">{detail.disease_name}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase tracking-wider muted">
+                  ML Model
+                </dt>
+                <dd className="font-semibold text-[#1F2937] mt-0.5">{detail.model_name}</dd>
+              </div>
+              {detail.notes && (
+                <div className="sm:col-span-2 lg:col-span-3 min-w-0 pt-2 border-t border-[#D1D9E6]/70">
+                  <dt className="text-[10px] font-bold uppercase tracking-wider muted">
+                    Notes / Source
+                  </dt>
+                  <dd className="text-[#1F2937] mt-0.5 break-words">{detail.notes}</dd>
+                </div>
+              )}
+            </dl>
             <RiskGauge
               probabilityPct={detail.probability_pct}
               riskTier={detail.risk_tier}

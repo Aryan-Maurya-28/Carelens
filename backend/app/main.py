@@ -14,8 +14,10 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.ai_extractor import (
     analyze_report_with_ai,
+    answer_eye_assistant_question,
     ask_followup_with_reasoning,
     get_public_ai_status,
+    run_decision_inspection,
 )
 from app.clinical_metadata import DISEASES, DISCLAIMER, RISK_TIERS
 from app.db import (
@@ -269,6 +271,46 @@ def remove_all_assessments() -> dict[str, Any]:
 class PdfFollowupRequest(BaseModel):
     conversation_state: list[dict[str, Any]]
     question: str = Field(..., min_length=2, max_length=1000)
+
+
+class AssistantDecideRequest(BaseModel):
+    model: str = Field(default="perplexity/pplx-decider-v1.3:free")
+    state: list[Any]
+    questions: dict[str, Any]
+
+
+class AssistantAskRequest(BaseModel):
+    state_summary: str = Field(..., min_length=1, max_length=20000)
+    question: str = Field(..., min_length=1, max_length=2000)
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+@app.post("/api/assistant/decide")
+async def assistant_decide(payload: AssistantDecideRequest) -> dict[str, Any]:
+    if not get_public_ai_status()["enabled"]:
+        raise HTTPException(status_code=503, detail="OpenRouter API key is not configured on the server.")
+    try:
+        return await run_decision_inspection(
+            state_items=payload.state,
+            questions=payload.questions,
+            model=payload.model,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Decision inspection failed: {exc}") from exc
+
+
+@app.post("/api/assistant/ask")
+async def assistant_ask(payload: AssistantAskRequest) -> dict[str, Any]:
+    if not get_public_ai_status()["enabled"]:
+        raise HTTPException(status_code=503, detail="OpenRouter API key is not configured on the server.")
+    try:
+        return await answer_eye_assistant_question(
+            state_summary=payload.state_summary,
+            question=payload.question,
+            history=payload.history,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI assistant request failed: {exc}") from exc
 
 
 @app.get("/api/pdf/ai-status")
